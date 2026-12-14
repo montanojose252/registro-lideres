@@ -196,7 +196,7 @@
   }
 
   // ------------------------------------------------------- Excel con QR
-  // Se arma en el navegador: una fila por líder con su QR incrustado como imagen.
+  // Se arma en el navegador: una fila por líder con el enlace de descarga de su QR.
   async function descargarExcel() {
     const btn = $('btn-excel');
     btn.disabled = true;
@@ -208,9 +208,7 @@
         { header: 'Líder', key: 'nombre', width: 32 },
         { header: 'Estado', key: 'estado', width: 11 },
         { header: 'Personas registradas', key: 'total', width: 13 },
-        { header: 'Enlace de registro', key: 'enlace', width: 60 },
         { header: 'Descargar QR', key: 'descarga', width: 16 },
-        { header: 'Código QR', key: 'qr', width: 44 },
       ];
       const head = ws.getRow(1);
       head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -218,20 +216,15 @@
       head.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
       head.height = 30;
 
-      lideres.forEach((l, i) => {
+      lideres.forEach((l) => {
         const fila = ws.addRow({
           nombre: l.nombre,
           estado: l.activo ? 'Activo' : 'Inactivo',
           total: l.total_personas,
-          enlace: { text: l.enlace, hyperlink: l.enlace },
           descarga: { text: 'Descargar QR', hyperlink: l.qr_url },
         });
-        fila.height = 235; // ~313 px de alto para el QR
         fila.alignment = { vertical: 'middle', wrapText: true };
-        fila.getCell('enlace').font = { color: { argb: 'FF257DE0' }, underline: true };
         fila.getCell('descarga').font = { color: { argb: 'FF257DE0' }, underline: true, bold: true };
-        const imgId = wb.addImage({ base64: qrDataUrl(l.enlace), extension: 'png' });
-        ws.addImage(imgId, { tl: { col: 5.05, row: i + 1.02 }, ext: { width: 300, height: 300 }, editAs: 'oneCell' });
       });
 
       const buffer = await wb.xlsx.writeBuffer();
