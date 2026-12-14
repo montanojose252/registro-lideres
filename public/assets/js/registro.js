@@ -1,0 +1,81 @@
+'use strict';
+// Validación en el cliente (usabilidad) + envío JSON. El servidor vuelve a validar todo.
+(function () {
+  const form = document.getElementById('form-registro');
+  const msg = document.getElementById('mensaje');
+  const btn = form.querySelector('button[type="submit"]');
+
+  const NOMBRE = /^\p{L}[\p{L} '.-]*$/u;
+  const reglas = {
+    nombres:          { req: true,  re: NOMBRE, msg: 'Solo letras, espacios, apóstrofo, punto o guion.' },
+    apellidos:        { req: true,  re: NOMBRE, msg: 'Solo letras, espacios, apóstrofo, punto o guion.' },
+    numero_documento: { req: true,  re: /^[A-Z0-9]{5,15}$/, msg: 'Entre 5 y 15 caracteres, sin puntos ni espacios.' },
+    telefono:         { req: true,  re: /^\+?[0-9]{7,15}$/, msg: 'Entre 7 y 15 dígitos (puede iniciar con +).' },
+    correo:           { req: false, re: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, msg: 'Correo electrónico no válido.' },
+  };
+
+  function normalizar(campo, v) {
+    v = v.trim().replace(/\s+/g, ' ');
+    if (campo === 'numero_documento') v = v.toUpperCase();
+    if (campo === 'telefono') v = v.replace(/[\s-]/g, '');
+    if (campo === 'correo') v = v.toLowerCase();
+    return v;
+  }
+
+  function mostrarError(campo, texto) {
+    const el = form.querySelector(`.error[data-for="${campo}"]`);
+    const input = form.elements[campo];
+    el.textContent = texto || '';               // textContent: nunca se interpreta como HTML
+    input.setAttribute('aria-invalid', texto ? 'true' : 'false');
+  }
+
+  function validar() {
+    const datos = {};
+    let ok = true;
+    for (const [campo, r] of Object.entries(reglas)) {
+      const v = normalizar(campo, form.elements[campo].value);
+      datos[campo] = v;
+      let error = '';
+      if (!v && r.req) error = 'Campo obligatorio.';
+      else if (v && !r.re.test(v)) error = r.msg;
+      mostrarError(campo, error);
+      if (error) ok = false;
+    }
+    return ok ? datos : null;
+  }
+
+  function setMensaje(texto, tipo) {
+    msg.textContent = texto;
+    msg.className = 'mensaje ' + (tipo === 'ok' ? 'ok-msg' : 'error-msg');
+  }
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    setMensaje('', '');
+    const datos = validar();
+    if (!datos) {
+      setMensaje('Revisa los campos marcados.', 'error');
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const res = await fetch(form.dataset.endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(datos),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (res.ok) {
+        form.reset();
+        setMensaje(body.mensaje || 'Registro guardado.', 'ok');
+      } else {
+        if (body.campos) Object.entries(body.campos).forEach(([c, t]) => reglas[c] && mostrarError(c, t));
+        setMensaje(body.error || 'No se pudo guardar el registro.', 'error');
+      }
+    } catch (e) {
+      setMensaje('No hay conexión con el servidor. Intenta de nuevo.', 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();

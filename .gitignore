@@ -1,0 +1,9 @@
+# Credenciales reales: nunca al repositorio
+config/config.php
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

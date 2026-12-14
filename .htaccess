@@ -1,0 +1,10 @@
+# Protección por si la carpeta completa del proyecto queda dentro de public_html:
+# solo public/ debe ser accesible desde la web.
+Options -Indexes
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(app|config|database)(/|$) - [F,L]
+  RewriteRule ^(\.git|README\.md|\.gitignore)  - [F,L]
+  RewriteCond %{REQUEST_URI} !/public/
+  RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
