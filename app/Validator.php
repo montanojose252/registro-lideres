@@ -4,14 +4,12 @@ declare(strict_types=1);
 /** Validación en el servidor. La del navegador es solo usabilidad: nunca se confía en ella. */
 final class Validator
 {
-    private const NOMBRE = '/^\p{L}[\p{L} \'.-]*$/u';
-
     private const REGLAS = [
-        'nombres'          => [true,  60,  self::NOMBRE, 'Solo letras, espacios, apóstrofo, punto o guion (máx. 60).'],
-        'apellidos'        => [true,  60,  self::NOMBRE, 'Solo letras, espacios, apóstrofo, punto o guion (máx. 60).'],
-        'numero_documento' => [true,  15,  '/^[A-Z0-9]{5,15}$/', 'Entre 5 y 15 caracteres, solo números o letras, sin puntos ni espacios.'],
-        'telefono'         => [true,  16,  '/^\+?[0-9]{7,15}$/', 'Entre 7 y 15 dígitos (puede iniciar con +).'],
-        'correo'           => [false, 120, null, 'Correo electrónico no válido.'],
+        'nombre_completo' => [true,  120, '/^\p{L}[\p{L} \'.-]{2,}$/u', 'Escribe nombre y apellido: solo letras, espacios, apóstrofo, punto o guion.'],
+        'cedula'          => [true,  10,  '/^[0-9]{6,10}$/',            'La cédula debe tener entre 6 y 10 números.'],
+        'telefono'        => [true,  10,  '/^3[0-9]{9}$/',              'Escribe un celular de 10 dígitos que empiece por 3.'],
+        'direccion'       => [true,  150, '/^[\p{L}0-9][\p{L}0-9 #.,\/°º-]{4,}$/u', 'Dirección no válida (mín. 5 caracteres; letras, números, #, -, ., ,).'],
+        'correo'          => [false, 120, null,                         'Correo electrónico no válido.'],
     ];
 
     private static function limpiar($v): string
@@ -25,8 +23,11 @@ final class Validator
         return trim(preg_replace('/\s+/u', ' ', $v) ?? '');
     }
 
-    /** @return array{0: ?array, 1: array} [datos, errores] */
-    public static function persona(?array $in): array
+    /**
+     * @param int[] $ubicacionesValidas ids existentes en la tabla ubicaciones
+     * @return array{0: ?array, 1: array} [datos, errores]
+     */
+    public static function persona(?array $in, array $ubicacionesValidas): array
     {
         if ($in === null) {
             return [null, ['_general' => 'Solicitud inválida.']];
@@ -35,9 +36,9 @@ final class Validator
         $errores = [];
         foreach (self::REGLAS as $campo => [$req, $max, $re, $msg]) {
             $v = self::limpiar($in[$campo] ?? '');
-            if ($campo === 'numero_documento') { $v = strtoupper($v); }
-            if ($campo === 'telefono')         { $v = str_replace([' ', '-'], '', $v); }
-            if ($campo === 'correo')           { $v = mb_strtolower($v); }
+            if ($campo === 'cedula')   { $v = str_replace(['.', ' ', ','], '', $v); }
+            if ($campo === 'telefono') { $v = preg_replace('/^(\+?57)(?=3\d{9}$)/', '', str_replace([' ', '-'], '', $v)); }
+            if ($campo === 'correo')   { $v = mb_strtolower($v); }
 
             if ($v === '') {
                 if ($req) { $errores[$campo] = 'Campo obligatorio.'; }
@@ -49,6 +50,20 @@ final class Validator
             if (!$ok) { $errores[$campo] = $msg; }
             $datos[$campo] = $v;
         }
+
+        // Comuna o corregimiento: debe ser un id del catálogo.
+        $ub = $in['ubicacion_id'] ?? null;
+        if (!(is_int($ub) || (is_string($ub) && ctype_digit($ub))) || !in_array((int) $ub, $ubicacionesValidas, true)) {
+            $errores['ubicacion_id'] = 'Selecciona tu comuna o corregimiento.';
+        } else {
+            $datos['ubicacion_id'] = (int) $ub;
+        }
+
+        // Autorización de tratamiento de datos: obligatoria y explícita (true, no "1" ni "on").
+        if (($in['acepta_tratamiento'] ?? false) !== true) {
+            $errores['acepta_tratamiento'] = 'Debes autorizar el tratamiento de tus datos para registrarte.';
+        }
+
         return $errores ? [null, $errores] : [$datos, []];
     }
 

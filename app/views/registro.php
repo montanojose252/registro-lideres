@@ -16,33 +16,57 @@
     <form id="form-registro" novalidate
           data-endpoint="<?= Http::e($base . '/api/registro/' . $token) ?>">
       <div class="field">
-        <label for="nombres">Nombres *</label>
-        <input id="nombres" name="nombres" required maxlength="60" autocomplete="given-name"
-               pattern="[\p{L}][\p{L} '.\-]*">
-        <small class="error" data-for="nombres"></small>
+        <label for="nombre_completo">Nombre completo *</label>
+        <input id="nombre_completo" name="nombre_completo" required maxlength="120" autocomplete="name">
+        <small class="error" data-for="nombre_completo"></small>
       </div>
       <div class="field">
-        <label for="apellidos">Apellidos *</label>
-        <input id="apellidos" name="apellidos" required maxlength="60" autocomplete="family-name"
-               pattern="[\p{L}][\p{L} '.\-]*">
-        <small class="error" data-for="apellidos"></small>
+        <label for="cedula">Cédula *</label>
+        <input id="cedula" name="cedula" required maxlength="13" inputmode="numeric" placeholder="Solo números">
+        <small class="error" data-for="cedula"></small>
       </div>
       <div class="field">
-        <label for="numero_documento">Número de documento *</label>
-        <input id="numero_documento" name="numero_documento" required maxlength="15"
-               pattern="[A-Za-z0-9]{5,15}" inputmode="numeric">
-        <small class="error" data-for="numero_documento"></small>
-      </div>
-      <div class="field">
-        <label for="telefono">Teléfono *</label>
-        <input id="telefono" name="telefono" type="tel" required maxlength="16"
-               pattern="\+?[0-9]{7,15}" autocomplete="tel">
+        <label for="telefono">Teléfono celular *</label>
+        <input id="telefono" name="telefono" type="tel" required maxlength="16" inputmode="numeric"
+               autocomplete="tel-national" placeholder="3001234567">
         <small class="error" data-for="telefono"></small>
       </div>
       <div class="field">
-        <label for="correo">Correo electrónico</label>
+        <label for="direccion">Dirección *</label>
+        <input id="direccion" name="direccion" required maxlength="150" autocomplete="street-address"
+               placeholder="Ej.: Calle 5 # 38-25">
+        <small class="error" data-for="direccion"></small>
+      </div>
+      <div class="field">
+        <label for="ubicacion_id">Comuna o corregimiento *</label>
+        <select id="ubicacion_id" name="ubicacion_id" required>
+          <option value="">Selecciona una opción</option>
+          <?php foreach (['comuna' => 'Comunas (zona urbana)', 'corregimiento' => 'Corregimientos (zona rural)'] as $tipo => $grupo): ?>
+            <optgroup label="<?= Http::e($grupo) ?>">
+              <?php foreach ($ubicaciones as $u): if ($u['tipo'] !== $tipo) { continue; } ?>
+                <option value="<?= (int) $u['id'] ?>"><?= Http::e($u['nombre']) ?></option>
+              <?php endforeach; ?>
+            </optgroup>
+          <?php endforeach; ?>
+        </select>
+        <small class="error" data-for="ubicacion_id"></small>
+      </div>
+      <div class="field">
+        <label for="correo">Correo electrónico (opcional)</label>
         <input id="correo" name="correo" type="email" maxlength="120" autocomplete="email">
         <small class="error" data-for="correo"></small>
+      </div>
+
+      <div class="field consentimiento">
+        <details>
+          <summary>Leer autorización de tratamiento de datos personales</summary>
+          <div class="texto-legal"><?php require APP_ROOT . '/app/views/partials/autorizacion-datos.php'; ?></div>
+        </details>
+        <label class="check">
+          <input id="acepta_tratamiento" name="acepta_tratamiento" type="checkbox" required>
+          <span>He leído y autorizo el tratamiento de mis datos personales. *</span>
+        </label>
+        <small class="error" data-for="acepta_tratamiento"></small>
       </div>
 
       <button type="submit" class="btn">Registrarme</button>

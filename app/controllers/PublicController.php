@@ -21,7 +21,11 @@ final class PublicController
             Http::view('enlace-invalido', [], 404);
             return;
         }
-        Http::view('registro', ['lider' => $lider['nombre'], 'token' => $token]);
+        Http::view('registro', [
+            'lider'       => $lider['nombre'],
+            'token'       => $token,
+            'ubicaciones' => Database::ubicaciones(),
+        ]);
     }
 
     /** POST /api/registro/{token} — guarda la persona asociada al líder del token. */
@@ -34,7 +38,8 @@ final class PublicController
             return;
         }
 
-        [$datos, $errores] = Validator::persona(Http::jsonBody());
+        $idsUbicacion = array_map('intval', array_column(Database::ubicaciones(), 'id'));
+        [$datos, $errores] = Validator::persona(Http::jsonBody(), $idsUbicacion);
         if ($errores) {
             Http::json(['error' => 'Revisa los campos marcados.', 'campos' => $errores], 422);
             return;
@@ -43,10 +48,10 @@ final class PublicController
         try {
             Database::crearPersona((int) $lider['id'], $datos);
         } catch (PDOException $e) {
-            if (($e->errorInfo[1] ?? null) === 1062) { // clave única duplicada (documento)
+            if (($e->errorInfo[1] ?? null) === 1062) { // clave única duplicada (cédula)
                 Http::json([
-                    'error'  => 'Este número de documento ya está registrado.',
-                    'campos' => ['numero_documento' => 'Documento ya registrado.'],
+                    'error'  => 'Esta cédula ya está registrada.',
+                    'campos' => ['cedula' => 'Cédula ya registrada.'],
                 ], 409);
                 return;
             }

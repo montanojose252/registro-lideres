@@ -8,6 +8,18 @@ panel muestra el total general y el desglose por líder.
 Chart.js y qrcode-generator incluidos localmente en `public/assets/vendor`.
 Se eligió así porque corre tal cual en hosting compartido (GoDaddy cPanel), sin pasos de compilación.
 
+## Formulario de registro
+
+| Campo | Regla |
+|---|---|
+| Nombre completo | Obligatorio, solo letras/espacios/`'.-`, 3–120 caracteres |
+| Cédula | Obligatoria y única, 6–10 números (se aceptan puntos al escribir y se eliminan) |
+| Teléfono celular | Obligatorio, 10 dígitos que empiezan por 3 (se quita `+57` si lo escriben) |
+| Dirección | Obligatoria, 5–150 caracteres |
+| Comuna o corregimiento | Obligatorio; lista de las 22 comunas y 15 corregimientos (tabla `ubicaciones`) |
+| Correo | Opcional, formato válido |
+| Autorización de datos | Casilla obligatoria. Texto **borrador** en `app/views/partials/autorizacion-datos.php`: completa los `[CAMPOS]` y hazlo revisar antes de publicar |
+
 ## Estructura
 
 ```

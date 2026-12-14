@@ -26,8 +26,14 @@ h1 { font-size: 1.4rem; } h2 { font-size: 1.15rem; }
 .field { margin-bottom: .9rem; display: flex; flex-direction: column; gap: .25rem; }
 label { font-weight: 600; font-size: .9rem; }
 input { font: inherit; padding: .6rem .7rem; border: 1px solid var(--border); border-radius: 8px; }
-input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
-input[aria-invalid="true"] { border-color: var(--err); }
+select { font: inherit; padding: .6rem .7rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+input:focus, select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--err); }
+.consentimiento details { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .7rem; font-size: .85rem; }
+.consentimiento summary { cursor: pointer; font-weight: 600; color: var(--primary); }
+.texto-legal { max-height: 220px; overflow-y: auto; color: var(--muted); }
+.check { display: flex; gap: .5rem; align-items: flex-start; font-weight: 500; margin-top: .5rem; cursor: pointer; }
+.check input { margin-top: .2rem; width: 1.1rem; height: 1.1rem; }
 .error { color: var(--err); min-height: 1em; font-size: .8rem; }
 
 .btn { display: inline-block; font: inherit; font-weight: 600; padding: .55rem 1rem; border-radius: 8px;

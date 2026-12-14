@@ -81,10 +81,22 @@ final class Database
     public static function crearPersona(int $liderId, array $d): void
     {
         $st = self::pdo()->prepare(
-            'INSERT INTO personas (lider_id, nombres, apellidos, numero_documento, telefono, correo)
-             VALUES (?, ?, ?, ?, ?, ?)'
+            'INSERT INTO personas (lider_id, nombre_completo, cedula, telefono, direccion, ubicacion_id, correo)
+             VALUES (?, ?, ?, ?, ?, ?, ?)'
         );
-        $st->execute([$liderId, $d['nombres'], $d['apellidos'], $d['numero_documento'], $d['telefono'], $d['correo']]);
+        $st->execute([
+            $liderId, $d['nombre_completo'], $d['cedula'], $d['telefono'],
+            $d['direccion'], $d['ubicacion_id'], $d['correo'],
+        ]);
+    }
+
+    // ---------- Catálogo de comunas y corregimientos ----------
+
+    public static function ubicaciones(): array
+    {
+        return self::pdo()->query(
+            "SELECT id, tipo, nombre FROM ubicaciones ORDER BY tipo = 'corregimiento', id"
+        )->fetchAll();
     }
 
     // ---------- Consulta que alimenta la gráfica (siempre sobre la BD real) ----------

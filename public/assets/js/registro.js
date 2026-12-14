@@ -5,19 +5,20 @@
   const msg = document.getElementById('mensaje');
   const btn = form.querySelector('button[type="submit"]');
 
-  const NOMBRE = /^\p{L}[\p{L} '.-]*$/u;
+  // Mismas reglas que app/Validator.php
   const reglas = {
-    nombres:          { req: true,  re: NOMBRE, msg: 'Solo letras, espacios, apóstrofo, punto o guion.' },
-    apellidos:        { req: true,  re: NOMBRE, msg: 'Solo letras, espacios, apóstrofo, punto o guion.' },
-    numero_documento: { req: true,  re: /^[A-Z0-9]{5,15}$/, msg: 'Entre 5 y 15 caracteres, sin puntos ni espacios.' },
-    telefono:         { req: true,  re: /^\+?[0-9]{7,15}$/, msg: 'Entre 7 y 15 dígitos (puede iniciar con +).' },
-    correo:           { req: false, re: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, msg: 'Correo electrónico no válido.' },
+    nombre_completo: { req: true,  re: /^\p{L}[\p{L} '.-]{2,119}$/u, msg: 'Escribe nombre y apellido: solo letras, espacios, apóstrofo, punto o guion.' },
+    cedula:          { req: true,  re: /^[0-9]{6,10}$/, msg: 'La cédula debe tener entre 6 y 10 números.' },
+    telefono:        { req: true,  re: /^3[0-9]{9}$/, msg: 'Escribe un celular de 10 dígitos que empiece por 3.' },
+    direccion:       { req: true,  re: /^[\p{L}0-9][\p{L}0-9 #.,\/°º-]{4,149}$/u, msg: 'Dirección no válida (mín. 5 caracteres; letras, números, #, -, ., ,).' },
+    ubicacion_id:    { req: true,  re: /^[0-9]+$/, msg: 'Selecciona tu comuna o corregimiento.', vacio: 'Selecciona tu comuna o corregimiento.' },
+    correo:          { req: false, re: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, msg: 'Correo electrónico no válido.' },
   };
 
   function normalizar(campo, v) {
     v = v.trim().replace(/\s+/g, ' ');
-    if (campo === 'numero_documento') v = v.toUpperCase();
-    if (campo === 'telefono') v = v.replace(/[\s-]/g, '');
+    if (campo === 'cedula') v = v.replace(/[.\s,]/g, '');
+    if (campo === 'telefono') v = v.replace(/[\s-]/g, '').replace(/^\+?57(?=3\d{9}$)/, '');
     if (campo === 'correo') v = v.toLowerCase();
     return v;
   }
@@ -36,11 +37,18 @@
       const v = normalizar(campo, form.elements[campo].value);
       datos[campo] = v;
       let error = '';
-      if (!v && r.req) error = 'Campo obligatorio.';
+      if (!v && r.req) error = r.vacio || 'Campo obligatorio.';
       else if (v && !r.re.test(v)) error = r.msg;
       mostrarError(campo, error);
       if (error) ok = false;
     }
+    datos.ubicacion_id = datos.ubicacion_id ? Number(datos.ubicacion_id) : null;
+
+    datos.acepta_tratamiento = form.elements.acepta_tratamiento.checked;
+    const errAcepta = datos.acepta_tratamiento ? '' : 'Debes autorizar el tratamiento de tus datos para registrarte.';
+    mostrarError('acepta_tratamiento', errAcepta);
+    if (errAcepta) ok = false;
+
     return ok ? datos : null;
   }
 
@@ -69,7 +77,9 @@
         form.reset();
         setMensaje(body.mensaje || 'Registro guardado.', 'ok');
       } else {
-        if (body.campos) Object.entries(body.campos).forEach(([c, t]) => reglas[c] && mostrarError(c, t));
+        if (body.campos) {
+          Object.entries(body.campos).forEach(([c, t]) => form.elements[c] && mostrarError(c, t));
+        }
         setMensaje(body.error || 'No se pudo guardar el registro.', 'error');
       }
     } catch (e) {
