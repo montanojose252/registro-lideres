@@ -22,7 +22,7 @@ final class AdminController
     }
 
     /** Exige sesión de admin y, en mutaciones, token CSRF + JSON. Devuelve el cuerpo JSON. */
-    private static function guard(bool $mutacion): ?array
+    private static function guard(bool $mutacion, int $maxBytes = 16384): ?array
     {
         if (!Auth::isAdmin()) {
             Http::json(['error' => 'Sesión no válida. Inicia sesión de nuevo.'], 401);
@@ -35,7 +35,7 @@ final class AdminController
             Http::json(['error' => 'Token de seguridad inválido. Recarga la página.'], 403);
             return null;
         }
-        $body = Http::jsonBody();
+        $body = Http::jsonBody($maxBytes);
         if ($body === null) {
             Http::json(['error' => 'Solicitud inválida.'], 400);
             return null;
@@ -122,6 +122,43 @@ final class AdminController
         }
         $activo = $b['activo'] ?? ((int) $lider['activo'] === 1);
         Http::json(self::presentar(Database::actualizarLider((int) $lider['id'], $nombre, $activo)));
+    }
+
+    /**
+     * POST /api/admin/lideres/importar  { filas: [{fila, nombre}, ...] }
+     * Carga masiva desde Excel (leído en el navegador). Omite nombres inválidos y los que ya existen.
+     */
+    public static function importar(): void
+    {
+        $maxFilas = 2000;
+        if (($b = self::guard(true, 512 * 1024)) === null) { return; }
+        $filas = $b['filas'] ?? null;
+        if (!is_array($filas) || !$filas) {
+            Http::json(['error' => 'El archivo no tiene líderes para cargar.'], 422);
+            return;
+        }
+        if (count($filas) > $maxFilas) {
+            Http::json(['error' => "Máximo {$maxFilas} líderes por carga."], 422);
+            return;
+        }
+
+        $validas = [];
+        $omitidos = [];
+        foreach ($filas as $f) {
+            $fila = is_array($f) && is_int($f['fila'] ?? null) ? $f['fila'] : null;
+            [$nombre, $error] = Validator::nombreLider(is_array($f) ? ($f['nombre'] ?? null) : null);
+            if ($error) {
+                $omitidos[] = ['fila' => $fila, 'nombre' => is_array($f) ? (string) ($f['nombre'] ?? '') : '', 'motivo' => 'nombre inválido'];
+            } else {
+                $validas[] = ['fila' => $fila, 'nombre' => $nombre];
+            }
+        }
+
+        $r = Database::importarLideres($validas);
+        Http::json([
+            'creados'  => $r['creados'],
+            'omitidos' => array_merge($omitidos, $r['omitidos']),
+        ]);
     }
 
     /** POST /api/admin/lideres/{id}/regenerar — invalida enlace y QR anteriores. */

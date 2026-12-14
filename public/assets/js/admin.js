@@ -270,6 +270,65 @@
   }
   $('btn-excel').addEventListener('click', descargarExcel);
 
+  // ------------------------------------------------- Cargar líderes desde Excel
+  // Lee la primera hoja; la fila 1 debe tener un encabezado "nombre". El servidor valida,
+  // genera el token de cada líder y omite los nombres que ya existen.
+  const normalizar = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+
+  async function leerNombres(archivo) {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await archivo.arrayBuffer());
+    const ws = wb.worksheets[0];
+    if (!ws) throw new Error('El archivo no tiene hojas.');
+
+    let col = null;
+    ws.getRow(1).eachCell((celda, n) => {
+      if (col === null && normalizar(celda.text || '') === 'nombre') col = n;
+    });
+    if (col === null) throw new Error('No encontré la columna "nombre" en la fila 1 de la primera hoja.');
+
+    const filas = [];
+    ws.eachRow((row, n) => {
+      if (n === 1) return;
+      const nombre = (row.getCell(col).text || '').trim();
+      if (nombre) filas.push({ fila: n, nombre });
+    });
+    return filas;
+  }
+
+  $('btn-cargar').addEventListener('click', () => $('archivo-lideres').click());
+
+  $('archivo-lideres').addEventListener('change', async (ev) => {
+    const archivo = ev.target.files[0];
+    ev.target.value = ''; // permite volver a cargar el mismo archivo
+    if (!archivo) return;
+    if (!/\.xlsx$/i.test(archivo.name)) {
+      mensaje('Solo se aceptan archivos .xlsx (Excel). Si tienes .xls o .csv, guárdalo como .xlsx.', false);
+      return;
+    }
+    const btn = $('btn-cargar');
+    btn.disabled = true;
+    try {
+      const filas = await leerNombres(archivo);
+      if (!filas.length) throw new Error('La columna "nombre" está vacía.');
+      if (!window.confirm(`Se van a cargar ${filas.length} líderes desde "${archivo.name}". ¿Continuar?`)) return;
+
+      const r = await api('/api/admin/lideres/importar', { method: 'POST', body: { filas } });
+      let texto = `Carga terminada: ${r.creados} líder(es) creado(s).`;
+      if (r.omitidos.length) {
+        const detalle = r.omitidos.slice(0, 10)
+          .map((o) => `fila ${o.fila ?? '?'} "${o.nombre}" (${o.motivo})`).join('; ');
+        texto += ` Omitidos ${r.omitidos.length}: ${detalle}${r.omitidos.length > 10 ? '; …' : ''}.`;
+      }
+      mensaje(texto, true);
+      refrescar();
+    } catch (e) {
+      mensaje(e.message || 'No se pudo leer el archivo.', false);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   // ------------------------------------------------------------- Carga
   async function refrescar() {
     try {

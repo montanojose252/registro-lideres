@@ -62,6 +62,41 @@ final class Database
         return self::liderPorId((int) self::pdo()->lastInsertId());
     }
 
+    /**
+     * Crea varios líderes en una sola transacción. Omite los que ya existen
+     * (comparación por la collation de la tabla: no distingue mayúsculas ni tildes)
+     * y los repetidos dentro del mismo archivo.
+     *
+     * @param array<int, array{fila: ?int, nombre: string}> $filas
+     * @return array{creados: int, omitidos: array}
+     */
+    public static function importarLideres(array $filas): array
+    {
+        $pdo = self::pdo();
+        $existe = $pdo->prepare('SELECT 1 FROM lideres WHERE nombre = ? LIMIT 1');
+        $crear = $pdo->prepare('INSERT INTO lideres (nombre, token) VALUES (?, ?)');
+        $creados = 0;
+        $omitidos = [];
+
+        $pdo->beginTransaction();
+        try {
+            foreach ($filas as $f) {
+                $existe->execute([$f['nombre']]);
+                if ($existe->fetchColumn()) {
+                    $omitidos[] = ['fila' => $f['fila'], 'nombre' => $f['nombre'], 'motivo' => 'ya existe'];
+                    continue;
+                }
+                $crear->execute([$f['nombre'], self::generarToken()]);
+                $creados++;
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack(); // si algo falla no queda una carga a medias
+            throw $e;
+        }
+        return ['creados' => $creados, 'omitidos' => $omitidos];
+    }
+
     public static function actualizarLider(int $id, string $nombre, bool $activo): array
     {
         $st = self::pdo()->prepare('UPDATE lideres SET nombre = ?, activo = ? WHERE id = ?');

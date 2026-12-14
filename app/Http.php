@@ -23,13 +23,13 @@ final class Http
     }
 
     /** Lee el cuerpo JSON. Devuelve null si no es JSON válido o el Content-Type no es JSON. */
-    public static function jsonBody(): ?array
+    public static function jsonBody(int $maxBytes = 16384): ?array
     {
         $type = $_SERVER['CONTENT_TYPE'] ?? '';
         if (stripos($type, 'application/json') !== 0) {
             return null;
         }
-        $raw = file_get_contents('php://input', false, null, 0, 16384);
+        $raw = file_get_contents('php://input', false, null, 0, $maxBytes);
         $data = json_decode((string) $raw, true);
         return is_array($data) ? $data : null;
     }

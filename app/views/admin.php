@@ -40,7 +40,11 @@
     <section class="card">
       <div class="section-head">
         <h2>Líderes</h2>
-        <button id="btn-excel" class="btn btn-ghost" type="button">Descargar Excel con QR</button>
+        <div class="acciones">
+          <button id="btn-cargar" class="btn btn-ghost" type="button">Cargar Excel</button>
+          <input id="archivo-lideres" type="file" accept=".xlsx" hidden>
+          <button id="btn-excel" class="btn btn-ghost" type="button">Descargar Excel con QR</button>
+        </div>
       </div>
       <form id="form-lider" class="inline-form" novalidate>
         <input id="nuevo-nombre" name="nombre" placeholder="Nombre del líder" required minlength="3" maxlength="100">
