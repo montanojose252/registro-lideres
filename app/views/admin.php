@@ -38,7 +38,10 @@
 
     <!-- Gestión de líderes -->
     <section class="card">
-      <h2>Líderes</h2>
+      <div class="section-head">
+        <h2>Líderes</h2>
+        <button id="btn-excel" class="btn btn-ghost" type="button">Descargar Excel con QR</button>
+      </div>
       <form id="form-lider" class="inline-form" novalidate>
         <input id="nuevo-nombre" name="nombre" placeholder="Nombre del líder" required minlength="3" maxlength="100">
         <button class="btn" type="submit">Crear líder</button>
@@ -69,6 +72,7 @@
 
   <script src="<?= Http::e($base) ?>/assets/vendor/chart.umd.min.js"></script>
   <script src="<?= Http::e($base) ?>/assets/vendor/qrcode.js"></script>
+  <script src="<?= Http::e($base) ?>/assets/vendor/exceljs.min.js"></script>
   <script src="<?= Http::e($base) ?>/assets/js/admin.js"></script>
 </body>
 </html>

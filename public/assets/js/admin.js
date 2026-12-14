@@ -217,6 +217,59 @@
     });
   }
 
+  // ------------------------------------------------------- Excel con QR
+  // Se arma en el navegador: una fila por líder con su QR incrustado como imagen.
+  async function descargarExcel() {
+    const btn = $('btn-excel');
+    btn.disabled = true;
+    try {
+      const lideres = await api('/api/admin/lideres');
+      const wb = new ExcelJS.Workbook();
+      const ws = wb.addWorksheet('Líderes');
+      ws.columns = [
+        { header: 'Líder', key: 'nombre', width: 32 },
+        { header: 'Estado', key: 'estado', width: 11 },
+        { header: 'Personas registradas', key: 'total', width: 13 },
+        { header: 'Enlace de registro', key: 'enlace', width: 60 },
+        { header: 'Código QR', key: 'qr', width: 22 },
+      ];
+      const head = ws.getRow(1);
+      head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+      head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF257DE0' } };
+      head.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+      head.height = 30;
+
+      lideres.forEach((l, i) => {
+        const fila = ws.addRow({
+          nombre: l.nombre,
+          estado: l.activo ? 'Activo' : 'Inactivo',
+          total: l.total_personas,
+          enlace: { text: l.enlace, hyperlink: l.enlace },
+        });
+        fila.height = 120; // ~160 px para el QR
+        fila.alignment = { vertical: 'middle', wrapText: true };
+        fila.getCell('enlace').font = { color: { argb: 'FF257DE0' }, underline: true };
+        const imgId = wb.addImage({ base64: qrDataUrl(l.enlace), extension: 'png' });
+        ws.addImage(imgId, { tl: { col: 4.1, row: i + 1.05 }, ext: { width: 150, height: 150 }, editAs: 'oneCell' });
+      });
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }));
+      const a = el('a', { href: url, download: `lideres-qr-${new Date().toISOString().slice(0, 10)}.xlsx` });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (e) {
+      mensaje(e.message || 'No se pudo generar el Excel.', false);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  $('btn-excel').addEventListener('click', descargarExcel);
+
   // ------------------------------------------------------------- Carga
   async function refrescar() {
     try {
