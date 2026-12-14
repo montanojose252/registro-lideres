@@ -22,6 +22,7 @@ $path = '/' . trim($path, '/');
 // Tabla de rutas: [método, patrón, handler, ¿usa sesión de admin?]
 $rutas = [
     ['GET',  '#^/r/([^/]+)$#',                              [PublicController::class, 'formulario'], false],
+    ['GET',  '#^/qr/([^/]+)$#',                             [PublicController::class, 'qr'],         false],
     ['POST', '#^/api/registro/([^/]+)$#',                   [PublicController::class, 'registrar'],  false],
     ['GET',  '#^/admin$#',                                  [AdminController::class, 'panel'],        true],
     ['POST', '#^/admin$#',                                  [AdminController::class, 'panel'],        true],

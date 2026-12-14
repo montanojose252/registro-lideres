@@ -28,6 +28,24 @@ final class PublicController
         ]);
     }
 
+    /**
+     * GET /qr/{token} — página que genera y descarga el QR del líder en PNG.
+     * Pública por token: el QR solo contiene el enlace de registro, que ya tiene quien recibe este enlace.
+     */
+    public static function qr(string $token): void
+    {
+        $lider = self::liderActivo($token);
+        if (!$lider) {
+            Http::view('enlace-invalido', [], 404);
+            return;
+        }
+        Http::view('qr', [
+            'lider'  => $lider['nombre'],
+            'id'     => (int) $lider['id'],
+            'enlace' => rtrim((string) config('base_url'), '/') . '/r/' . rawurlencode($token),
+        ]);
+    }
+
     /** POST /api/registro/{token} — guarda la persona asociada al líder del token. */
     public static function registrar(string $token): void
     {

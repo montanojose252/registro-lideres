@@ -39,31 +39,9 @@
 
   // ------------------------------------------------------------------ QR
   // El QR se genera en el navegador a partir del enlace que entrega el servidor.
-  function qrDataUrl(texto) {
-    const qr = qrcode(0, 'M');
-    qr.addData(texto);
-    qr.make();
-    const n = qr.getModuleCount();
-    const margen = 4;
-    const escala = Math.floor(1024 / (n + margen * 2));
-    const lado = (n + margen * 2) * escala;
-    const c = document.createElement('canvas');
-    c.width = c.height = lado;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, lado, lado);
-    ctx.fillStyle = '#000000';
-    for (let r = 0; r < n; r++) {
-      for (let col = 0; col < n; col++) {
-        if (qr.isDark(r, col)) ctx.fillRect((col + margen) * escala, (r + margen) * escala, escala, escala);
-      }
-    }
-    return c.toDataURL('image/png');
-  }
-
-  function slug(s) {
-    return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
-  }
+  // Generador compartido (assets/js/qr-util.js)
+  const qrDataUrl = QrUtil.dataUrl;
+  const slug = QrUtil.slug;
 
   function abrirQr(lider) {
     const url = qrDataUrl(lider.enlace);
@@ -231,7 +209,8 @@
         { header: 'Estado', key: 'estado', width: 11 },
         { header: 'Personas registradas', key: 'total', width: 13 },
         { header: 'Enlace de registro', key: 'enlace', width: 60 },
-        { header: 'Código QR', key: 'qr', width: 22 },
+        { header: 'Descargar QR', key: 'descarga', width: 16 },
+        { header: 'Código QR', key: 'qr', width: 44 },
       ];
       const head = ws.getRow(1);
       head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -245,12 +224,14 @@
           estado: l.activo ? 'Activo' : 'Inactivo',
           total: l.total_personas,
           enlace: { text: l.enlace, hyperlink: l.enlace },
+          descarga: { text: 'Descargar QR', hyperlink: l.qr_url },
         });
-        fila.height = 120; // ~160 px para el QR
+        fila.height = 235; // ~313 px de alto para el QR
         fila.alignment = { vertical: 'middle', wrapText: true };
         fila.getCell('enlace').font = { color: { argb: 'FF257DE0' }, underline: true };
+        fila.getCell('descarga').font = { color: { argb: 'FF257DE0' }, underline: true, bold: true };
         const imgId = wb.addImage({ base64: qrDataUrl(l.enlace), extension: 'png' });
-        ws.addImage(imgId, { tl: { col: 4.1, row: i + 1.05 }, ext: { width: 150, height: 150 }, editAs: 'oneCell' });
+        ws.addImage(imgId, { tl: { col: 5.05, row: i + 1.02 }, ext: { width: 300, height: 300 }, editAs: 'oneCell' });
       });
 
       const buffer = await wb.xlsx.writeBuffer();

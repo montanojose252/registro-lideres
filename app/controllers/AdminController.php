@@ -18,6 +18,7 @@ final class AdminController
             'creado_en'      => $l['creado_en'],
             'total_personas' => isset($l['total_personas']) ? (int) $l['total_personas'] : null,
             'enlace'         => self::enlace($l['token']),
+            'qr_url'         => rtrim((string) config('base_url'), '/') . '/qr/' . rawurlencode($l['token']),
         ];
     }
 

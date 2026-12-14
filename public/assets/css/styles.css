@@ -71,6 +71,9 @@ th { color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: up
 .badge-on { background: #e3f4e8; color: var(--ok); }
 .badge-off { background: #eeeeee; color: var(--muted); }
 
+.qr-page { text-align: center; }
+.qr-page img { width: 320px; max-width: 100%; height: auto; image-rendering: pixelated; margin: .5rem auto; display: block; }
+
 dialog { border: none; border-radius: 12px; padding: 1.25rem; max-width: 360px; text-align: center; }
 dialog::backdrop { background: rgba(0, 0, 0, .4); }
 dialog img { width: 280px; height: 280px; image-rendering: pixelated; }
