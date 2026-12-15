@@ -38,6 +38,7 @@ $rutas = [
     ['POST', '#^/api/admin/lideres/importar$#',             [AdminController::class, 'importar'],     true],
     ['POST', '#^/api/admin/lideres/([0-9]+)$#',             [AdminController::class, 'actualizar'],   true],
     ['POST', '#^/api/admin/lideres/([0-9]+)/regenerar$#',   [AdminController::class, 'regenerar'],    true],
+    ['POST', '#^/api/admin/lideres/([0-9]+)/eliminar$#',    [AdminController::class, 'eliminar'],     true],
     ['GET',  '#^/api/admin/estadisticas$#',                 [AdminController::class, 'estadisticas'], true],
     ['GET',  '#^/api/admin/lideres/([0-9]+)/personas$#',    [AdminController::class, 'personas'],     true],
     ['GET',  '#^/api/admin/eventos$#',                      [AdminController::class, 'eventos'],      true],

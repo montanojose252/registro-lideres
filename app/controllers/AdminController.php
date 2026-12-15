@@ -183,6 +183,22 @@ final class AdminController
     }
 
     /**
+     * POST /api/admin/lideres/{id}/eliminar — borra el líder solo si no tiene personas
+     * inscritas en ningún evento (para no perder registros ni ingresos).
+     */
+    public static function eliminar(string $id): void
+    {
+        if (self::guard(true) === null) { return; }
+        if (!($lider = self::liderOr404($id))) { return; }
+        $inscripciones = Database::eliminarLider((int) $lider['id']);
+        if ($inscripciones > 0) {
+            Http::json(['error' => "No se puede eliminar a {$lider['nombre']}: tiene {$inscripciones} persona(s) inscrita(s). Usa \"Desactivar\" para que su enlace deje de recibir registros."], 409);
+            return;
+        }
+        Http::json(['ok' => true]);
+    }
+
+    /**
      * GET /api/admin/estadisticas?evento=ID — datos de la gráfica, consultados en la BD real.
      * Sin ?evento usa el evento activo.
      */

@@ -92,6 +92,15 @@
     } catch (e) { mensaje(e.message, false); }
   }
 
+  async function eliminar(lider) {
+    if (!window.confirm(`¿Eliminar a ${lider.nombre}? Su enlace y su QR dejarán de funcionar. Esta acción no se puede deshacer.`)) return;
+    try {
+      await api(`/api/admin/lideres/${lider.id}/eliminar`, { method: 'POST', body: {} });
+      mensaje(`Líder ${lider.nombre} eliminado.`, true);
+      refrescar();
+    } catch (e) { mensaje(e.message, false); }
+  }
+
   async function cambiarCupo(lider) {
     const v = window.prompt(`Cupo por evento para ${lider.nombre} (actual: ${lider.cupo}):`, String(lider.cupo));
     if (v === null) return;
@@ -190,6 +199,7 @@
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Editar', onclick: () => editar(l) }),
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: l.activo ? 'Desactivar' : 'Activar', onclick: () => alternar(l) }),
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Regenerar enlace', onclick: () => regenerar(l) }),
+          el('button', { class: 'btn btn-sm btn-danger', type: 'button', text: 'Eliminar', onclick: () => eliminar(l) }),
         ]),
       ]));
     });

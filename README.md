@@ -34,6 +34,8 @@ Se eligió así porque corre tal cual en hosting compartido (GoDaddy cPanel), si
   dashboard y su QR muestra "Inscripción desactivada". No se puede desactivar a quien ya ingresó; reactivar exige cupo disponible.
 - Base desplegada con la versión anterior: ejecutar **una vez** `database/migracion_002_eventos_ingresos.sql` y luego
   `database/migracion_003_desactivar_inscripciones.sql` (con respaldo previo).
+- **Eliminar líderes:** botón **Eliminar** en la tabla de líderes. Solo procede si el líder no tiene personas inscritas en ningún
+  evento; si tiene, se pide usar **Desactivar** para no perder registros ni ingresos.
 
 ## Estructura
 
@@ -69,6 +71,7 @@ registro-lideres/
 | POST | `/api/admin/lideres` | Crear líder `{nombre}` |
 | POST | `/api/admin/lideres/{id}` | Editar `{nombre?, activo?}` |
 | POST | `/api/admin/lideres/{id}/regenerar` | Nuevo token (invalida enlace y QR anteriores) |
+| POST | `/api/admin/lideres/{id}/eliminar` | Elimina el líder solo si no tiene personas inscritas (si tiene, responde 409) |
 | GET  | `/api/admin/estadisticas?evento=` | Datos de la gráfica (inscritos vs ingresados) |
 | GET  | `/qr/{token}` | Descarga del QR de registro del líder |
 | GET  | `/mi-qr` · POST `/api/mi-qr` | Recuperar el QR de ingreso (cédula + celular) |

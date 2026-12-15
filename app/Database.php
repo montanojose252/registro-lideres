@@ -144,6 +144,25 @@ final class Database
         return self::liderPorId($id);
     }
 
+    /**
+     * Elimina un líder sin inscripciones. Devuelve 0 si lo borró, o cuántas
+     * inscripciones tiene (en ese caso no borra nada). Bloquea la fila del líder
+     * para que no entre un registro entre la verificación y el borrado.
+     */
+    public static function eliminarLider(int $id): int
+    {
+        return self::transaccion(function (PDO $pdo) use ($id) {
+            $pdo->prepare('SELECT id FROM lideres WHERE id = ? FOR UPDATE')->execute([$id]);
+            $st = $pdo->prepare('SELECT COUNT(*) FROM inscripciones WHERE lider_id = ?');
+            $st->execute([$id]);
+            $n = (int) $st->fetchColumn();
+            if ($n === 0) {
+                $pdo->prepare('DELETE FROM lideres WHERE id = ?')->execute([$id]);
+            }
+            return $n;
+        });
+    }
+
     // =====================================================================
     // Eventos
     // =====================================================================
