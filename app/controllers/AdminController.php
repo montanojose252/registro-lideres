@@ -273,6 +273,8 @@ final class AdminController
             'lider'    => $lider['nombre'],
             'evento'   => $evento ? $evento['nombre'] : null,
             'personas' => array_map(static fn ($p) => [
+                'inscripcion_id' => (int) $p['inscripcion_id'],
+                'activa'     => (int) $p['activa'] === 1,
                 'nombre'     => $p['nombre_completo'],
                 'cedula'     => $p['cedula'],
                 'telefono'   => $p['telefono'],
@@ -281,6 +283,27 @@ final class AdminController
                 'qr'         => Http::url('/i/' . $p['token_qr']),
             ], $personas),
         ]);
+    }
+
+    /** POST /api/admin/inscripciones/{id}/estado  { activa: bool } — desactivar/reactivar en su evento. */
+    public static function estadoInscripcion(string $id): void
+    {
+        if (($b = self::guard(true)) === null) { return; }
+        if (!ctype_digit($id) || !is_bool($b['activa'] ?? null)) {
+            Http::json(['error' => 'Solicitud inválida.'], 422);
+            return;
+        }
+        $r = Database::cambiarEstadoInscripcion((int) $id, $b['activa']);
+        $errores = [
+            'no_encontrada' => [404, 'Inscripción no encontrada.'],
+            'ya_ingreso'    => [409, 'Esta persona ya ingresó al evento; no se puede desactivar.'],
+            'cupo_lleno'    => [409, 'El líder no tiene cupo disponible para reactivarla. Amplía su cupo o desactiva a otra persona.'],
+        ];
+        if (isset($errores[$r])) {
+            Http::json(['error' => $errores[$r][1]], $errores[$r][0]);
+            return;
+        }
+        Http::json(['ok' => true]);
     }
 
     // ---------- Validadores ----------

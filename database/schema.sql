@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS inscripciones (
   persona_id       INT UNSIGNED NOT NULL,
   lider_id         INT UNSIGNED NOT NULL,
   evento_id        INT UNSIGNED NOT NULL,
+  activa           TINYINT(1)   NOT NULL DEFAULT 1,  -- 0 = desactivada (no asistió / reemplazada): no cuenta
+  desactivada_en   DATETIME     NULL,
   creado_en        DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   ingreso_en       DATETIME     NULL,          -- NULL = aún no ingresa
   ingreso_dispositivo_id INT UNSIGNED NULL,    -- celular que validó el ingreso

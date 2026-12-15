@@ -30,7 +30,10 @@ Se eligió así porque corre tal cual en hosting compartido (GoDaddy cPanel), si
   Luego muestra la ficha y el botón **Registrar ingreso** (una sola vez por evento). Desde `/admin` se desautorizan todos los celulares.
 - **Panel del líder:** `/lider/{token_panel}` muestra "ingresados X de N" del evento activo. El enlace sale en la columna **Mi panel** del Excel.
 - Una cédula ya registrada solo puede inscribirse a otro evento con el **mismo celular** (nadie usa datos ajenos conociendo solo la cédula).
-- Base desplegada con la versión anterior: ejecutar **una vez** `database/migracion_002_eventos_ingresos.sql` (con respaldo previo).
+- **Desactivar personas (por evento):** desde `/admin` → **Personas** o desde el panel del líder. Libera el cupo, deja de contar en el
+  dashboard y su QR muestra "Inscripción desactivada". No se puede desactivar a quien ya ingresó; reactivar exige cupo disponible.
+- Base desplegada con la versión anterior: ejecutar **una vez** `database/migracion_002_eventos_ingresos.sql` y luego
+  `database/migracion_003_desactivar_inscripciones.sql` (con respaldo previo).
 
 ## Estructura
 

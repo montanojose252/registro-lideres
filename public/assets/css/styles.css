@@ -103,3 +103,6 @@ select.compacto { padding: .35rem .5rem; }
 dialog.dlg-ancho { max-width: 900px; width: 95vw; text-align: left; }
 dialog.dlg-ancho .actions { justify-content: flex-end; margin-top: 1rem; }
 .lleno { color: var(--err); font-weight: 700; }
+.fila-inactiva td { color: var(--muted); }
+.fila-inactiva td:first-child { text-decoration: line-through; }
+.form-estado { margin: 0; }

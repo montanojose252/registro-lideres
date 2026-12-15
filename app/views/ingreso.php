@@ -7,6 +7,8 @@ if (!$evento) {
     $estado = 'sin-evento';
 } elseif (!$persona['inscripcion_id']) {
     $estado = 'no-inscrito';
+} elseif (!(int) $persona['activa']) {
+    $estado = 'desactivada';
 } elseif ($persona['ingreso_en'] && $recien) {
     $estado = 'ok';
 } elseif ($persona['ingreso_en']) {
@@ -29,6 +31,8 @@ $hora = $persona && $persona['ingreso_en'] ? date('h:i a', strtotime($persona['i
         <div class="estado-banner estado-alerta">⚠ Ya había ingresado a las <?= Http::e($hora) ?></div>
       <?php elseif ($estado === 'no-inscrito'): ?>
         <div class="estado-banner estado-error">✕ No está inscrita en este evento</div>
+      <?php elseif ($estado === 'desactivada'): ?>
+        <div class="estado-banner estado-error">✕ Inscripción desactivada para este evento</div>
       <?php endif; ?>
 
       <dl class="ficha">

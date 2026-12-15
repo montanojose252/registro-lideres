@@ -88,7 +88,7 @@ final class Database
             'SELECT l.id, l.nombre, l.token, l.token_panel, l.cupo, l.activo, l.creado_en,
                     COUNT(i.id) AS inscritos, COUNT(i.ingreso_en) AS ingresados
              FROM lideres l
-             LEFT JOIN inscripciones i ON i.lider_id = l.id AND i.evento_id = ?
+             LEFT JOIN inscripciones i ON i.lider_id = l.id AND i.evento_id = ? AND i.activa = 1
              GROUP BY l.id, l.nombre, l.token, l.token_panel, l.cupo, l.activo, l.creado_en
              ORDER BY l.nombre',
             [$eventoId ?? 0]
@@ -164,7 +164,7 @@ final class Database
             'SELECT e.id, e.nombre, e.fecha, e.activo, e.creado_en,
                     COUNT(i.id) AS inscritos, COUNT(i.ingreso_en) AS ingresados
              FROM eventos e
-             LEFT JOIN inscripciones i ON i.evento_id = e.id
+             LEFT JOIN inscripciones i ON i.evento_id = e.id AND i.activa = 1
              GROUP BY e.id, e.nombre, e.fecha, e.activo, e.creado_en
              ORDER BY e.id DESC'
         );
@@ -208,7 +208,7 @@ final class Database
             $lider->execute([$liderId]);
             $cupo = (int) $lider->fetchColumn();
 
-            $cuenta = $pdo->prepare('SELECT COUNT(*) FROM inscripciones WHERE lider_id = ? AND evento_id = ?');
+            $cuenta = $pdo->prepare('SELECT COUNT(*) FROM inscripciones WHERE lider_id = ? AND evento_id = ? AND activa = 1');
             $cuenta->execute([$liderId, $eventoId]);
             if ((int) $cuenta->fetchColumn() >= $cupo) {
                 return ['estado' => 'cupo_lleno'];
@@ -222,10 +222,17 @@ final class Database
                 if (!hash_equals($persona['telefono'], $d['telefono'])) {
                     return ['estado' => 'cedula_otro_celular'];
                 }
-                $ya = $pdo->prepare('SELECT 1 FROM inscripciones WHERE persona_id = ? AND evento_id = ?');
+                $ya = $pdo->prepare('SELECT id, activa FROM inscripciones WHERE persona_id = ? AND evento_id = ? FOR UPDATE');
                 $ya->execute([$persona['id'], $eventoId]);
-                if ($ya->fetchColumn()) {
+                $previa = $ya->fetch();
+                if ($previa && (int) $previa['activa'] === 1) {
                     return ['estado' => 'ya_inscrito'];
+                }
+                if ($previa) {
+                    // Estaba desactivada en este evento: se reactiva con el líder de este enlace (ya se validó el cupo).
+                    $pdo->prepare('UPDATE inscripciones SET activa = 1, desactivada_en = NULL, lider_id = ? WHERE id = ?')
+                        ->execute([$liderId, $previa['id']]);
+                    return ['estado' => 'ok', 'token_qr' => $persona['token_qr'], 'nombre' => $persona['nombre_completo']];
                 }
                 $personaId = (int) $persona['id'];
                 $tokenQr = $persona['token_qr'];
@@ -253,7 +260,7 @@ final class Database
     /** Cupo usado por el líder en el evento. */
     public static function inscritosLiderEvento(int $liderId, int $eventoId): int
     {
-        $st = self::pdo()->prepare('SELECT COUNT(*) FROM inscripciones WHERE lider_id = ? AND evento_id = ?');
+        $st = self::pdo()->prepare('SELECT COUNT(*) FROM inscripciones WHERE lider_id = ? AND evento_id = ? AND activa = 1');
         $st->execute([$liderId, $eventoId]);
         return (int) $st->fetchColumn();
     }
@@ -270,7 +277,7 @@ final class Database
     {
         return self::uno(
             'SELECT p.nombre_completo, p.cedula, u.nombre AS ubicacion,
-                    i.id AS inscripcion_id, i.ingreso_en, l.nombre AS lider
+                    i.id AS inscripcion_id, i.activa, i.ingreso_en, l.nombre AS lider
              FROM personas p
              JOIN ubicaciones u ON u.id = p.ubicacion_id
              LEFT JOIN inscripciones i ON i.persona_id = p.id AND i.evento_id = ?
@@ -285,7 +292,7 @@ final class Database
     {
         $st = self::pdo()->prepare(
             'UPDATE inscripciones SET ingreso_en = NOW(), ingreso_dispositivo_id = ?
-             WHERE id = ? AND ingreso_en IS NULL'
+             WHERE id = ? AND ingreso_en IS NULL AND activa = 1'
         );
         $st->execute([$dispositivoId, $inscripcionId]);
         return $st->rowCount() === 1;
@@ -295,15 +302,61 @@ final class Database
     public static function personasDeLider(int $liderId, int $eventoId): array
     {
         return self::todos(
-            'SELECT p.nombre_completo, p.cedula, p.telefono, u.nombre AS ubicacion, p.token_qr,
-                    i.creado_en, i.ingreso_en
+            'SELECT i.id AS inscripcion_id, i.activa, p.nombre_completo, p.cedula, p.telefono,
+                    u.nombre AS ubicacion, p.token_qr, i.creado_en, i.ingreso_en
              FROM inscripciones i
              JOIN personas p ON p.id = i.persona_id
              JOIN ubicaciones u ON u.id = p.ubicacion_id
              WHERE i.lider_id = ? AND i.evento_id = ?
-             ORDER BY p.nombre_completo',
+             ORDER BY i.activa DESC, p.nombre_completo',
             [$liderId, $eventoId]
         );
+    }
+
+    /**
+     * Activa o desactiva una inscripción (por evento).
+     * - Desactivar libera el cupo del líder; no se permite si la persona ya ingresó.
+     * - Reactivar exige cupo disponible en el líder.
+     * $liderId / $eventoId restringen el alcance (panel del líder: solo sus inscritos del evento activo).
+     *
+     * @return string ok | no_encontrada | ya_ingreso | cupo_lleno
+     */
+    public static function cambiarEstadoInscripcion(int $inscripcionId, bool $activa, ?int $liderId = null, ?int $eventoId = null): string
+    {
+        return self::transaccion(function (PDO $pdo) use ($inscripcionId, $activa, $liderId, $eventoId) {
+            $st = $pdo->prepare('SELECT id, lider_id, evento_id, activa, ingreso_en FROM inscripciones WHERE id = ?');
+            $st->execute([$inscripcionId]);
+            $i = $st->fetch();
+            if (!$i || ($liderId !== null && (int) $i['lider_id'] !== $liderId)
+                || ($eventoId !== null && (int) $i['evento_id'] !== $eventoId)) {
+                return 'no_encontrada';
+            }
+            // Bloquea primero el líder y luego la inscripción (mismo orden que inscribir()).
+            $pdo->prepare('SELECT cupo FROM lideres WHERE id = ? FOR UPDATE')->execute([$i['lider_id']]);
+            $st = $pdo->prepare('SELECT activa, ingreso_en FROM inscripciones WHERE id = ? FOR UPDATE');
+            $st->execute([$inscripcionId]);
+            $i = array_merge($i, $st->fetch());
+
+            if ((bool) (int) $i['activa'] === $activa) {
+                return 'ok'; // ya estaba en ese estado
+            }
+            if (!$activa) {
+                if ($i['ingreso_en'] !== null) {
+                    return 'ya_ingreso';
+                }
+                $pdo->prepare('UPDATE inscripciones SET activa = 0, desactivada_en = NOW() WHERE id = ?')->execute([$inscripcionId]);
+                return 'ok';
+            }
+            $cupo = $pdo->prepare('SELECT cupo FROM lideres WHERE id = ?');
+            $cupo->execute([$i['lider_id']]);
+            $usados = $pdo->prepare('SELECT COUNT(*) FROM inscripciones WHERE lider_id = ? AND evento_id = ? AND activa = 1');
+            $usados->execute([$i['lider_id'], $i['evento_id']]);
+            if ((int) $usados->fetchColumn() >= (int) $cupo->fetchColumn()) {
+                return 'cupo_lleno';
+            }
+            $pdo->prepare('UPDATE inscripciones SET activa = 1, desactivada_en = NULL WHERE id = ?')->execute([$inscripcionId]);
+            return 'ok';
+        });
     }
 
     /** Resumen por evento para el panel del líder. */
@@ -313,7 +366,7 @@ final class Database
             'SELECT e.id, e.nombre, e.fecha, e.activo,
                     COUNT(i.id) AS inscritos, COUNT(i.ingreso_en) AS ingresados
              FROM eventos e
-             LEFT JOIN inscripciones i ON i.evento_id = e.id AND i.lider_id = ?
+             LEFT JOIN inscripciones i ON i.evento_id = e.id AND i.lider_id = ? AND i.activa = 1
              GROUP BY e.id, e.nombre, e.fecha, e.activo
              HAVING e.activo = 1 OR COUNT(i.id) > 0
              ORDER BY e.id DESC',
@@ -383,14 +436,14 @@ final class Database
     {
         return self::transaccion(function (PDO $pdo) use ($eventoId) {
             $tot = $pdo->prepare(
-                'SELECT COUNT(*) AS inscritos, COUNT(ingreso_en) AS ingresados FROM inscripciones WHERE evento_id = ?'
+                'SELECT COUNT(*) AS inscritos, COUNT(ingreso_en) AS ingresados FROM inscripciones WHERE evento_id = ? AND activa = 1'
             );
             $tot->execute([$eventoId]);
             $porLider = $pdo->prepare(
                 'SELECT l.id, l.nombre, l.activo, l.cupo,
                         COUNT(i.id) AS inscritos, COUNT(i.ingreso_en) AS ingresados
                  FROM lideres l
-                 LEFT JOIN inscripciones i ON i.lider_id = l.id AND i.evento_id = ?
+                 LEFT JOIN inscripciones i ON i.lider_id = l.id AND i.evento_id = ? AND i.activa = 1
                  GROUP BY l.id, l.nombre, l.activo, l.cupo
                  ORDER BY inscritos DESC, l.nombre'
             );

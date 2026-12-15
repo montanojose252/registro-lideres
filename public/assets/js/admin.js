@@ -124,22 +124,45 @@
           const a = el('a', { href: qrDataUrl(p.qr), download: `qr-ingreso-${slug(p.nombre)}-${p.cedula}.png` });
           document.body.appendChild(a); a.click(); a.remove();
         };
-        tbody.appendChild(el('tr', {}, [
+        const estado = !p.activa
+          ? { clase: 'badge-off', texto: 'Desactivada' }
+          : p.ingreso_en ? { clase: 'badge-on', texto: '✓ ' + p.ingreso_en.slice(11, 16) } : { clase: 'badge-off', texto: 'Pendiente' };
+        const acciones = [el('button', { class: 'btn btn-sm', type: 'button', text: 'QR', onclick: png })];
+        if (!p.ingreso_en) {
+          acciones.push(el('button', {
+            class: 'btn btn-sm btn-ghost', type: 'button',
+            text: p.activa ? 'Desactivar' : 'Reactivar',
+            onclick: () => cambiarEstadoPersona(lider, p),
+          }));
+        }
+        tbody.appendChild(el('tr', { class: p.activa ? '' : 'fila-inactiva' }, [
           el('td', { text: p.nombre }),
           el('td', { class: 'mono', text: p.cedula }),
           el('td', { class: 'mono', text: p.telefono }),
           el('td', { text: p.ubicacion }),
-          el('td', {}, [el('span', {
-            class: 'badge ' + (p.ingreso_en ? 'badge-on' : 'badge-off'),
-            text: p.ingreso_en ? '✓ ' + p.ingreso_en.slice(11, 16) : 'Pendiente',
-          })]),
-          el('td', {}, [el('button', { class: 'btn btn-sm', type: 'button', text: 'QR', onclick: png })]),
+          el('td', {}, [el('span', { class: 'badge ' + estado.clase, text: estado.texto })]),
+          el('td', { class: 'acciones' }, acciones),
         ]));
       });
       $('dlg-personas').showModal();
     } catch (e) { mensaje(e.message, false); }
   }
   $('personas-cerrar').addEventListener('click', () => $('dlg-personas').close());
+
+  // Desactivar (no asistió / reemplazada: libera cupo y deja de contar) o reactivar una inscripción
+  async function cambiarEstadoPersona(lider, p) {
+    const desactivar = p.activa;
+    const texto = desactivar
+      ? `¿Desactivar a ${p.nombre} en este evento? Dejará de contar y se liberará un cupo de ${lider.nombre}.`
+      : `¿Reactivar a ${p.nombre} en este evento? Ocupará un cupo de ${lider.nombre}.`;
+    if (!window.confirm(texto)) return;
+    try {
+      await api(`/api/admin/inscripciones/${p.inscripcion_id}/estado`, { method: 'POST', body: { activa: !desactivar } });
+      $('dlg-personas').close();
+      await verPersonas(lider);
+      refrescar();
+    } catch (e) { window.alert(e.message); }
+  }
 
   function pintarTabla(lideres) {
     const tbody = $('tabla-lideres');

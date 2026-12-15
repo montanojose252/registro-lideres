@@ -28,6 +28,7 @@ $rutas = [
     ['GET',  '#^/i/([^/]+)$#',                              [PublicController::class, 'ingreso'],    false],
     ['POST', '#^/i/([^/]+)$#',                              [PublicController::class, 'ingresoPost'], false],
     ['GET',  '#^/lider/([^/]+)$#',                          [PublicController::class, 'panelLider'], false],
+    ['POST', '#^/lider/([^/]+)/inscripciones/([0-9]+)$#',   [PublicController::class, 'panelLiderEstado'], false],
     ['POST', '#^/api/registro/([^/]+)$#',                   [PublicController::class, 'registrar'],  false],
     ['GET',  '#^/admin$#',                                  [AdminController::class, 'panel'],        true],
     ['POST', '#^/admin$#',                                  [AdminController::class, 'panel'],        true],
@@ -42,6 +43,7 @@ $rutas = [
     ['GET',  '#^/api/admin/eventos$#',                      [AdminController::class, 'eventos'],      true],
     ['POST', '#^/api/admin/eventos$#',                      [AdminController::class, 'crearEvento'],  true],
     ['POST', '#^/api/admin/eventos/([0-9]+)/activar$#',     [AdminController::class, 'activarEvento'], true],
+    ['POST', '#^/api/admin/inscripciones/([0-9]+)/estado$#', [AdminController::class, 'estadoInscripcion'], true],
     ['GET',  '#^/api/admin/validadores$#',                  [AdminController::class, 'validadores'],  true],
     ['POST', '#^/api/admin/validadores/revocar$#',          [AdminController::class, 'revocarValidadores'], true],
 ];

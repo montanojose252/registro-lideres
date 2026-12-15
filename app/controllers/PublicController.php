@@ -207,7 +207,7 @@ final class PublicController
         }
         $evento = Database::eventoActivo();
         $persona = $evento ? Database::personaParaIngreso($tokenQr, (int) $evento['id']) : null;
-        if (!$persona || !$persona['inscripcion_id']) {
+        if (!$persona || !$persona['inscripcion_id'] || !(int) $persona['activa']) {
             Http::redirect('/i/' . $tokenQr);
             return;
         }
@@ -230,10 +230,28 @@ final class PublicController
         }
         $evento = Database::eventoActivo();
         Http::view('panel-lider', [
+            'token'    => $tokenPanel,
+            'aviso'    => $_GET['aviso'] ?? null,
             'lider'    => $lider,
             'evento'   => $evento,
             'personas' => $evento ? Database::personasDeLider((int) $lider['id'], (int) $evento['id']) : [],
             'eventos'  => Database::resumenLiderPorEvento((int) $lider['id']),
         ]);
+    }
+
+    /** POST /lider/{tokenPanel}/inscripciones/{id} — el líder desactiva o reactiva a una de sus personas del evento activo. */
+    public static function panelLiderEstado(string $tokenPanel, string $id): void
+    {
+        $lider = Validator::token($tokenPanel) ? Database::liderPorTokenPanel($tokenPanel) : null;
+        $evento = Database::eventoActivo();
+        $accion = $_POST['accion'] ?? '';
+        if (!$lider || !$evento || !ctype_digit($id) || !in_array($accion, ['desactivar', 'reactivar'], true)) {
+            Http::view('enlace-invalido', [], 404);
+            return;
+        }
+        // Alcance restringido: solo inscripciones de ESTE líder en el evento ACTIVO.
+        $r = Database::cambiarEstadoInscripcion((int) $id, $accion === 'reactivar', (int) $lider['id'], (int) $evento['id']);
+        $avisos = ['ok' => 'ok', 'ya_ingreso' => 'ya_ingreso', 'cupo_lleno' => 'cupo_lleno', 'no_encontrada' => 'no_encontrada'];
+        Http::redirect('/lider/' . $tokenPanel . '?aviso=' . ($avisos[$r] ?? 'no_encontrada') . '-' . $accion);
     }
 }
