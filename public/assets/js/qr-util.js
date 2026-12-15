@@ -30,5 +30,18 @@ window.QrUtil = (function () {
     return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
   }
 
-  return { dataUrl, slug };
+  /** Muestra el bloque #qr-persona (partials/qr-persona.php) con el QR de ingreso de la persona. */
+  function mostrarQrPersona(nombre, url) {
+    const png = dataUrl(url);
+    document.getElementById('qr-persona-nombre').textContent = nombre;
+    document.getElementById('qr-persona-img').src = png;
+    const a = document.getElementById('qr-persona-descargar');
+    a.href = png;
+    a.download = `mi-qr-ingreso-${slug(nombre) || 'persona'}.png`;
+    const sec = document.getElementById('qr-persona');
+    sec.hidden = false;
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  return { dataUrl, slug, mostrarQrPersona };
 })();

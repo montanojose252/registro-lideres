@@ -41,6 +41,17 @@ final class Http
             || stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false;
     }
 
+    /** URL pública absoluta (desde base_url de config, no desde el Host de la petición). */
+    public static function url(string $ruta): string
+    {
+        return rtrim((string) config('base_url'), '/') . $ruta;
+    }
+
+    public static function redirect(string $ruta): void
+    {
+        header('Location: ' . self::basePath() . $ruta, true, 303);
+    }
+
     /** Escape de salida para HTML (XSS). */
     public static function e(?string $value): string
     {

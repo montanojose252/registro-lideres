@@ -19,11 +19,13 @@ function config(string $key)
 error_reporting(E_ALL);
 ini_set('display_errors', config('debug') ? '1' : '0');
 ini_set('log_errors', '1');
+date_default_timezone_set('America/Bogota');
 
 require APP_ROOT . '/app/Http.php';
 require APP_ROOT . '/app/Database.php';
 require APP_ROOT . '/app/Validator.php';
 require APP_ROOT . '/app/Auth.php';
+require APP_ROOT . '/app/Validador.php';
 require APP_ROOT . '/app/controllers/PublicController.php';
 require APP_ROOT . '/app/controllers/AdminController.php';
 

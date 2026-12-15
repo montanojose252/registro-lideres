@@ -92,24 +92,78 @@
     } catch (e) { mensaje(e.message, false); }
   }
 
+  async function cambiarCupo(lider) {
+    const v = window.prompt(`Cupo por evento para ${lider.nombre} (actual: ${lider.cupo}):`, String(lider.cupo));
+    if (v === null) return;
+    const cupo = Number(v.trim());
+    if (!Number.isInteger(cupo) || cupo < 1 || cupo > 1000) {
+      mensaje('El cupo debe ser un número entre 1 y 1000.', false);
+      return;
+    }
+    try {
+      await api(`/api/admin/lideres/${lider.id}`, { method: 'POST', body: { cupo } });
+      mensaje(`Cupo de ${lider.nombre}: ${cupo} por evento.`, true);
+      refrescar();
+    } catch (e) { mensaje(e.message, false); }
+  }
+
+  // Ventana con las personas inscritas por el líder en el evento elegido en la gráfica
+  async function verPersonas(lider) {
+    try {
+      const ev = $('sel-evento').value;
+      const r = await api(`/api/admin/lideres/${lider.id}/personas${ev ? '?evento=' + encodeURIComponent(ev) : ''}`);
+      $('personas-titulo').textContent = 'Personas de ' + r.lider;
+      $('personas-evento').textContent = r.evento ? 'Evento: ' + r.evento : 'No hay evento seleccionado.';
+      const tbody = $('tabla-personas');
+      tbody.replaceChildren();
+      if (!r.personas.length) {
+        tbody.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'muted', text: 'Sin personas inscritas en este evento.' })]));
+      }
+      r.personas.forEach((p) => {
+        const png = () => {
+          const a = el('a', { href: qrDataUrl(p.qr), download: `qr-ingreso-${slug(p.nombre)}-${p.cedula}.png` });
+          document.body.appendChild(a); a.click(); a.remove();
+        };
+        tbody.appendChild(el('tr', {}, [
+          el('td', { text: p.nombre }),
+          el('td', { class: 'mono', text: p.cedula }),
+          el('td', { class: 'mono', text: p.telefono }),
+          el('td', { text: p.ubicacion }),
+          el('td', {}, [el('span', {
+            class: 'badge ' + (p.ingreso_en ? 'badge-on' : 'badge-off'),
+            text: p.ingreso_en ? '✓ ' + p.ingreso_en.slice(11, 16) : 'Pendiente',
+          })]),
+          el('td', {}, [el('button', { class: 'btn btn-sm', type: 'button', text: 'QR', onclick: png })]),
+        ]));
+      });
+      $('dlg-personas').showModal();
+    } catch (e) { mensaje(e.message, false); }
+  }
+  $('personas-cerrar').addEventListener('click', () => $('dlg-personas').close());
+
   function pintarTabla(lideres) {
     const tbody = $('tabla-lideres');
     tbody.replaceChildren();
     if (!lideres.length) {
-      tbody.appendChild(el('tr', {}, [el('td', { colspan: '5', class: 'muted', text: 'No hay líderes todavía.' })]));
+      tbody.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'muted', text: 'No hay líderes todavía.' })]));
       return;
     }
     lideres.forEach((l) => {
       const btnCopiar = el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Copiar enlace' });
       btnCopiar.addEventListener('click', () => copiar(l.enlace, btnCopiar));
+      const lleno = l.inscritos >= l.cupo;
       tbody.appendChild(el('tr', {}, [
         el('td', { text: l.nombre }),
-        el('td', { class: 'num', text: String(l.total_personas) }),
+        el('td', { class: 'num' + (lleno ? ' lleno' : ''), text: `${l.inscritos} / ${l.cupo}` }),
+        el('td', { class: 'num', text: String(l.ingresados) }),
         el('td', {}, [el('span', { class: 'badge ' + (l.activo ? 'badge-on' : 'badge-off'), text: l.activo ? 'Activo' : 'Inactivo' })]),
         el('td', {}, [el('a', { href: l.enlace, target: '_blank', rel: 'noopener', class: 'mono small', text: l.enlace })]),
         el('td', { class: 'acciones' }, [
+          el('button', { class: 'btn btn-sm', type: 'button', text: 'Personas', onclick: () => verPersonas(l) }),
           el('button', { class: 'btn btn-sm', type: 'button', text: 'Ver QR', onclick: () => abrirQr(l) }),
+          el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Cupo', onclick: () => cambiarCupo(l) }),
           btnCopiar,
+          el('a', { class: 'btn btn-sm btn-ghost', href: l.panel_url, target: '_blank', rel: 'noopener', text: 'Panel del líder' }),
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Editar', onclick: () => editar(l) }),
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: l.activo ? 'Desactivar' : 'Activar', onclick: () => alternar(l) }),
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Regenerar enlace', onclick: () => regenerar(l) }),
@@ -135,56 +189,65 @@
   });
 
   // -------------------------------------------------------------- Gráfica
-  // Barras horizontales (un solo color: una sola serie, sin leyenda), etiqueta de valor al final
-  // de cada barra y el total general como cifra destacada arriba.
+  // Barras horizontales agrupadas por líder: Inscritos (tono claro) e Ingresados (tono fuerte)
+  // del mismo azul, porque ingresados es parte de inscritos. Leyenda + valor al final de cada barra.
   let chart = null;
-  const COLOR = '#257de0';
-  const COLOR_INACTIVO = '#9db8d9';
+  const COLOR_INSCRITOS = '#a9c9f0';
+  const COLOR_INGRESADOS = '#1b63b5';
 
   const etiquetasValor = {
     id: 'etiquetasValor',
     afterDatasetsDraw(c) {
       const { ctx } = c;
-      const meta = c.getDatasetMeta(0);
       ctx.save();
       ctx.fillStyle = '#191919';
-      ctx.font = '600 12px system-ui, sans-serif';
+      ctx.font = '600 11px system-ui, sans-serif';
       ctx.textBaseline = 'middle';
-      meta.data.forEach((bar, i) => ctx.fillText(String(c.data.datasets[0].data[i]), bar.x + 6, bar.y));
+      c.data.datasets.forEach((ds, d) => {
+        c.getDatasetMeta(d).data.forEach((bar, i) => { if (ds.data[i] > 0) ctx.fillText(String(ds.data[i]), bar.x + 5, bar.y); });
+      });
       ctx.restore();
     },
   };
 
   function pintarGrafica(stats) {
-    $('kpi-total').textContent = stats.total.toLocaleString('es-CO');
-    const vacio = stats.porLider.length === 0;
+    $('kpi-total').textContent = stats.inscritos.toLocaleString('es-CO');
+    $('kpi-ingresados').textContent = stats.ingresados.toLocaleString('es-CO');
+    const vacio = !stats.evento || stats.porLider.length === 0;
     $('chart-vacio').hidden = !vacio;
     $('chart-wrap').hidden = vacio;
     if (vacio) return;
 
     const labels = stats.porLider.map((l) => (l.activo ? l.nombre : l.nombre + ' (inactivo)'));
-    const data = stats.porLider.map((l) => l.total);
-    const colores = stats.porLider.map((l) => (l.activo ? COLOR : COLOR_INACTIVO));
-    $('chart-wrap').style.height = Math.max(160, stats.porLider.length * 36 + 40) + 'px';
+    const inscritos = stats.porLider.map((l) => l.inscritos);
+    const ingresados = stats.porLider.map((l) => l.ingresados);
+    $('chart-wrap').style.height = Math.max(180, stats.porLider.length * 52 + 70) + 'px';
 
     if (chart) {
       chart.data.labels = labels;
-      chart.data.datasets[0].data = data;
-      chart.data.datasets[0].backgroundColor = colores;
+      chart.data.datasets[0].data = inscritos;
+      chart.data.datasets[1].data = ingresados;
       chart.update();
       return;
     }
+    const barra = { borderRadius: 4, borderSkipped: 'start', maxBarThickness: 16, categoryPercentage: 0.7, barPercentage: 0.9 };
     chart = new Chart($('grafica'), {
       type: 'bar',
-      data: { labels, datasets: [{ label: 'Personas registradas', data, backgroundColor: colores, borderRadius: 4, borderSkipped: 'start', maxBarThickness: 22 }] },
+      data: {
+        labels,
+        datasets: [
+          { label: 'Inscritos', data: inscritos, backgroundColor: COLOR_INSCRITOS, ...barra },
+          { label: 'Ingresados', data: ingresados, backgroundColor: COLOR_INGRESADOS, ...barra },
+        ],
+      },
       options: {
         indexAxis: 'y',
         responsive: true,
         maintainAspectRatio: false,
-        layout: { padding: { right: 36 } },
+        layout: { padding: { right: 30 } },
         plugins: {
-          legend: { display: false },
-          tooltip: { callbacks: { label: (ctx) => ` ${ctx.parsed.x} persona${ctx.parsed.x === 1 ? '' : 's'}` } },
+          legend: { position: 'top', align: 'start', labels: { boxWidth: 12, boxHeight: 12, color: '#191919' } },
+          tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.x}` } },
         },
         scales: {
           x: { beginAtZero: true, ticks: { precision: 0, color: '#666666' }, grid: { color: '#ececec' }, border: { display: false } },
@@ -194,6 +257,85 @@
       plugins: [etiquetasValor],
     });
   }
+
+  // -------------------------------------------------------------- Eventos
+  function mensajeEvento(texto, ok) {
+    $('msg-evento').textContent = texto;
+    $('msg-evento').className = 'mensaje ' + (ok ? 'ok-msg' : 'error-msg');
+  }
+
+  async function activarEvento(ev) {
+    if (!window.confirm(`¿Activar "${ev.nombre}"? Los registros nuevos y los ingresos se harán en este evento.`)) return;
+    try {
+      await api(`/api/admin/eventos/${ev.id}/activar`, { method: 'POST', body: {} });
+      mensajeEvento(`"${ev.nombre}" es ahora el evento activo.`, true);
+      $('sel-evento').value = '';
+      refrescar();
+    } catch (e) { mensajeEvento(e.message, false); }
+  }
+
+  function pintarEventos(eventos) {
+    const tbody = $('tabla-eventos');
+    tbody.replaceChildren();
+    if (!eventos.length) {
+      tbody.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'muted', text: 'Crea el primer evento para abrir los registros.' })]));
+    }
+    eventos.forEach((ev) => {
+      tbody.appendChild(el('tr', {}, [
+        el('td', { text: ev.nombre }),
+        el('td', { text: ev.fecha || '—' }),
+        el('td', { class: 'num', text: String(ev.inscritos) }),
+        el('td', { class: 'num', text: String(ev.ingresados) }),
+        el('td', {}, [el('span', { class: 'badge ' + (ev.activo ? 'badge-on' : 'badge-off'), text: ev.activo ? 'Activo' : 'Inactivo' })]),
+        el('td', {}, ev.activo ? [] : [el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Activar', onclick: () => activarEvento(ev) })]),
+      ]));
+    });
+
+    // Selector de la gráfica: "Evento activo" + todos los eventos; conserva la elección
+    const sel = $('sel-evento');
+    const actual = sel.value;
+    sel.replaceChildren(el('option', { value: '', text: 'Evento activo' }));
+    eventos.forEach((ev) => sel.appendChild(el('option', { value: String(ev.id), text: ev.nombre + (ev.activo ? ' (activo)' : '') })));
+    if ([...sel.options].some((o) => o.value === actual)) sel.value = actual;
+  }
+
+  $('form-evento').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const nombre = $('evento-nombre').value.trim().replace(/\s+/g, ' ');
+    if (nombre.length < 3 || nombre.length > 120) {
+      mensajeEvento('El nombre del evento debe tener entre 3 y 120 caracteres.', false);
+      return;
+    }
+    try {
+      const e = await api('/api/admin/eventos', { method: 'POST', body: { nombre, fecha: $('evento-fecha').value } });
+      $('evento-nombre').value = '';
+      $('evento-fecha').value = '';
+      mensajeEvento(`Evento "${e.nombre}" creado. Actívalo cuando quieras abrir sus registros.`, true);
+      refrescar();
+    } catch (e) { mensajeEvento(e.message, false); }
+  });
+
+  $('sel-evento').addEventListener('change', refrescar);
+
+  // ---------------------------------------------------------- Validadores
+  function pintarValidadores(v) {
+    $('validadores-info').textContent = v.pin_configurado
+      ? `Celulares autorizados: ${v.autorizados}.`
+      : 'El PIN de validador no está configurado (validador_pin_hash en config.php). Sin PIN nadie puede validar ingresos.';
+  }
+
+  $('btn-revocar').addEventListener('click', async () => {
+    if (!window.confirm('¿Desautorizar TODOS los celulares? Cada validador tendrá que escribir el PIN de nuevo.')) return;
+    try {
+      const r = await api('/api/admin/validadores/revocar', { method: 'POST', body: {} });
+      $('msg-validadores').textContent = `${r.revocados} celular(es) desautorizado(s).`;
+      $('msg-validadores').className = 'mensaje ok-msg';
+      refrescar();
+    } catch (e) {
+      $('msg-validadores').textContent = e.message;
+      $('msg-validadores').className = 'mensaje error-msg';
+    }
+  });
 
   // ------------------------------------------------------- Excel con QR
   // Se arma en el navegador: una fila por líder con el enlace de descarga de su QR.
@@ -207,8 +349,11 @@
       ws.columns = [
         { header: 'Líder', key: 'nombre', width: 32 },
         { header: 'Estado', key: 'estado', width: 11 },
-        { header: 'Personas registradas', key: 'total', width: 13 },
+        { header: 'Cupo por evento', key: 'cupo', width: 10 },
+        { header: 'Inscritos (evento activo)', key: 'inscritos', width: 13 },
+        { header: 'Ingresados (evento activo)', key: 'ingresados', width: 13 },
         { header: 'Descargar QR', key: 'descarga', width: 16 },
+        { header: 'Mi panel', key: 'panel', width: 14 },
       ];
       const head = ws.getRow(1);
       head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
@@ -220,11 +365,15 @@
         const fila = ws.addRow({
           nombre: l.nombre,
           estado: l.activo ? 'Activo' : 'Inactivo',
-          total: l.total_personas,
+          cupo: l.cupo,
+          inscritos: l.inscritos,
+          ingresados: l.ingresados,
           descarga: { text: 'Descargar QR', hyperlink: l.qr_url },
+          panel: { text: 'Mi panel', hyperlink: l.panel_url },
         });
         fila.alignment = { vertical: 'middle', wrapText: true };
         fila.getCell('descarga').font = { color: { argb: 'FF257DE0' }, underline: true, bold: true };
+        fila.getCell('panel').font = { color: { argb: 'FF257DE0' }, underline: true, bold: true };
       });
 
       const buffer = await wb.xlsx.writeBuffer();
@@ -306,9 +455,17 @@
   // ------------------------------------------------------------- Carga
   async function refrescar() {
     try {
-      const [lideres, stats] = await Promise.all([api('/api/admin/lideres'), api('/api/admin/estadisticas')]);
+      const ev = $('sel-evento').value;
+      const [eventos, lideres, stats, validadores] = await Promise.all([
+        api('/api/admin/eventos'),
+        api('/api/admin/lideres'),
+        api('/api/admin/estadisticas' + (ev ? '?evento=' + encodeURIComponent(ev) : '')),
+        api('/api/admin/validadores'),
+      ]);
+      pintarEventos(eventos);
       pintarTabla(lideres);
       pintarGrafica(stats);
+      pintarValidadores(validadores);
     } catch (e) { mensaje(e.message, false); }
   }
 

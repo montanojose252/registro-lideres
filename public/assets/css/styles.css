@@ -78,3 +78,28 @@ dialog { border: none; border-radius: 12px; padding: 1.25rem; max-width: 360px; 
 dialog::backdrop { background: rgba(0, 0, 0, .4); }
 dialog img { width: 280px; height: 280px; image-rendering: pixelated; }
 dialog .actions { display: flex; gap: .5rem; justify-content: center; }
+
+/* ---------- Ingreso, QR de la persona, panel del líder ---------- */
+a { color: var(--primary); }
+.sep { border: none; border-top: 1px solid var(--border); margin: 1rem 0; }
+.mt { margin-top: 1.25rem; }
+.qr-persona { text-align: center; margin-top: 1rem; }
+.qr-persona img { width: 280px; max-width: 100%; height: auto; image-rendering: pixelated; display: block; margin: .5rem auto; }
+.estado-banner { padding: .9rem 1rem; border-radius: 8px; font-weight: 700; font-size: 1.15rem; margin: .5rem 0 1rem; text-align: center; }
+.estado-ok { background: #e3f4e8; color: var(--ok); }
+.estado-alerta { background: #fff4e0; color: #8a5300; }
+.estado-error { background: #fde8e8; color: var(--err); }
+.ficha { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: 0 0 1rem; }
+.ficha dt { color: var(--muted); font-size: .85rem; }
+.ficha dd { margin: 0; font-weight: 600; }
+.btn-grande { width: 100%; padding: 1rem; font-size: 1.15rem; }
+.kpis { display: flex; gap: 2rem; flex-wrap: wrap; }
+.kpi-value small { font-size: 1rem; color: var(--muted); font-weight: 500; }
+.panel-lider table { margin-top: .5rem; }
+.form-inline { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+.form-inline input { flex: 1 1 200px; }
+.form-inline input[type="date"] { flex: 0 0 auto; }
+select.compacto { padding: .35rem .5rem; }
+dialog.dlg-ancho { max-width: 900px; width: 95vw; text-align: left; }
+dialog.dlg-ancho .actions { justify-content: flex-end; margin-top: 1rem; }
+.lleno { color: var(--err); font-weight: 700; }

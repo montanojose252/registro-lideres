@@ -75,6 +75,48 @@ final class Validator
         return ($len < 3 || $len > 100) ? [null, 'El nombre debe tener entre 3 y 100 caracteres.'] : [$n, null];
     }
 
+    /** Cupo de inscritos por evento: entero de 1 a 1000. @return array{0: ?int, 1: ?string} */
+    public static function cupo($v): array
+    {
+        if (is_string($v) && ctype_digit($v)) {
+            $v = (int) $v;
+        }
+        return (is_int($v) && $v >= 1 && $v <= 1000) ? [$v, null] : [null, 'El cupo debe ser un número entre 1 y 1000.'];
+    }
+
+    /** @return array{0: ?array, 1: ?string} [['nombre','fecha'], error] */
+    public static function evento($in): array
+    {
+        $nombre = self::limpiar(is_array($in) ? ($in['nombre'] ?? '') : '');
+        if (mb_strlen($nombre) < 3 || mb_strlen($nombre) > 120) {
+            return [null, 'El nombre del evento debe tener entre 3 y 120 caracteres.'];
+        }
+        $fecha = self::limpiar(is_array($in) ? ($in['fecha'] ?? '') : '');
+        if ($fecha === '') {
+            $fecha = null;
+        } else {
+            $d = DateTime::createFromFormat('!Y-m-d', $fecha);
+            if (!$d || $d->format('Y-m-d') !== $fecha) {
+                return [null, 'La fecha no es válida.'];
+            }
+        }
+        return [['nombre' => $nombre, 'fecha' => $fecha], null];
+    }
+
+    /** Cédula y celular con las mismas reglas del formulario (para recuperar el QR). */
+    public static function cedulaYCelular($in): ?array
+    {
+        if (!is_array($in)) {
+            return null;
+        }
+        $cedula = str_replace(['.', ' ', ','], '', self::limpiar($in['cedula'] ?? ''));
+        $tel = preg_replace('/^(\+?57)(?=3\d{9}$)/', '', str_replace([' ', '-'], '', self::limpiar($in['telefono'] ?? '')));
+        if (!preg_match('/^[0-9]{6,10}$/', $cedula) || !preg_match('/^3[0-9]{9}$/', (string) $tel)) {
+            return null;
+        }
+        return ['cedula' => $cedula, 'telefono' => $tel];
+    }
+
     /** Token con el formato exacto que genera el sistema. */
     public static function token(string $t): bool
     {

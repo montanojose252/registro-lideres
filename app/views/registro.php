@@ -12,6 +12,8 @@
     <h1>Formulario de registro</h1>
     <!-- Escape de salida: el nombre del líder viene de la BD y se imprime con Http::e() -->
     <p class="muted">Registro gestionado por <strong><?= Http::e($lider) ?></strong></p>
+    <p class="muted small">Evento: <strong><?= Http::e($evento) ?></strong> ·
+      ¿Ya te registraste? <a href="<?= Http::e($base) ?>/mi-qr">Recuperar mi QR</a></p>
 
     <form id="form-registro" novalidate
           data-endpoint="<?= Http::e($base . '/api/registro/' . $token) ?>">
@@ -72,7 +74,10 @@
       <button type="submit" class="btn">Registrarme</button>
       <p id="mensaje" class="mensaje" role="status" aria-live="polite"></p>
     </form>
+    <?php require APP_ROOT . '/app/views/partials/qr-persona.php'; ?>
   </main>
+  <script src="<?= Http::e($base) ?>/assets/vendor/qrcode.js"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/qr-util.js"></script>
   <script src="<?= Http::e($base) ?>/assets/js/registro.js"></script>
 </body>
 </html>

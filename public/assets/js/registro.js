@@ -75,7 +75,9 @@
       const body = await res.json().catch(() => ({}));
       if (res.ok) {
         form.reset();
-        setMensaje(body.mensaje || 'Registro guardado.', 'ok');
+        form.hidden = true; // el formulario se reemplaza por el QR de ingreso
+        document.getElementById('qr-persona-titulo').textContent = body.mensaje || 'Registro guardado.';
+        QrUtil.mostrarQrPersona(body.nombre, body.qr);
       } else {
         if (body.campos) {
           Object.entries(body.campos).forEach(([c, t]) => form.elements[c] && mostrarError(c, t));

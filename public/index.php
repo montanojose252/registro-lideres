@@ -23,6 +23,11 @@ $path = '/' . trim($path, '/');
 $rutas = [
     ['GET',  '#^/r/([^/]+)$#',                              [PublicController::class, 'formulario'], false],
     ['GET',  '#^/qr/([^/]+)$#',                             [PublicController::class, 'qr'],         false],
+    ['GET',  '#^/mi-qr$#',                                  [PublicController::class, 'miQr'],       false],
+    ['POST', '#^/api/mi-qr$#',                              [PublicController::class, 'buscarMiQr'], false],
+    ['GET',  '#^/i/([^/]+)$#',                              [PublicController::class, 'ingreso'],    false],
+    ['POST', '#^/i/([^/]+)$#',                              [PublicController::class, 'ingresoPost'], false],
+    ['GET',  '#^/lider/([^/]+)$#',                          [PublicController::class, 'panelLider'], false],
     ['POST', '#^/api/registro/([^/]+)$#',                   [PublicController::class, 'registrar'],  false],
     ['GET',  '#^/admin$#',                                  [AdminController::class, 'panel'],        true],
     ['POST', '#^/admin$#',                                  [AdminController::class, 'panel'],        true],
@@ -33,6 +38,12 @@ $rutas = [
     ['POST', '#^/api/admin/lideres/([0-9]+)$#',             [AdminController::class, 'actualizar'],   true],
     ['POST', '#^/api/admin/lideres/([0-9]+)/regenerar$#',   [AdminController::class, 'regenerar'],    true],
     ['GET',  '#^/api/admin/estadisticas$#',                 [AdminController::class, 'estadisticas'], true],
+    ['GET',  '#^/api/admin/lideres/([0-9]+)/personas$#',    [AdminController::class, 'personas'],     true],
+    ['GET',  '#^/api/admin/eventos$#',                      [AdminController::class, 'eventos'],      true],
+    ['POST', '#^/api/admin/eventos$#',                      [AdminController::class, 'crearEvento'],  true],
+    ['POST', '#^/api/admin/eventos/([0-9]+)/activar$#',     [AdminController::class, 'activarEvento'], true],
+    ['GET',  '#^/api/admin/validadores$#',                  [AdminController::class, 'validadores'],  true],
+    ['POST', '#^/api/admin/validadores/revocar$#',          [AdminController::class, 'revocarValidadores'], true],
 ];
 
 if ($path === '/') {

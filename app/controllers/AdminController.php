@@ -16,9 +16,12 @@ final class AdminController
             'nombre'         => $l['nombre'],
             'activo'         => (int) $l['activo'] === 1,
             'creado_en'      => $l['creado_en'],
-            'total_personas' => isset($l['total_personas']) ? (int) $l['total_personas'] : null,
+            'cupo'           => (int) $l['cupo'],
+            'inscritos'      => isset($l['inscritos']) ? (int) $l['inscritos'] : 0,
+            'ingresados'     => isset($l['ingresados']) ? (int) $l['ingresados'] : 0,
             'enlace'         => self::enlace($l['token']),
-            'qr_url'         => rtrim((string) config('base_url'), '/') . '/qr/' . rawurlencode($l['token']),
+            'qr_url'         => Http::url('/qr/' . rawurlencode($l['token'])),
+            'panel_url'      => Http::url('/lider/' . rawurlencode($l['token_panel'])),
         ];
     }
 
@@ -91,7 +94,8 @@ final class AdminController
     public static function listar(): void
     {
         if (self::guard(false) === null) { return; }
-        Http::json(array_map([self::class, 'presentar'], Database::listarLideres()));
+        $evento = Database::eventoActivo();
+        Http::json(array_map([self::class, 'presentar'], Database::listarLideres($evento ? (int) $evento['id'] : null)));
     }
 
     /** POST /api/admin/lideres  { nombre } */
@@ -122,7 +126,15 @@ final class AdminController
             return;
         }
         $activo = $b['activo'] ?? ((int) $lider['activo'] === 1);
-        Http::json(self::presentar(Database::actualizarLider((int) $lider['id'], $nombre, $activo)));
+        $cupo = (int) $lider['cupo'];
+        if (array_key_exists('cupo', $b)) {
+            [$cupo, $error] = Validator::cupo($b['cupo']);
+            if ($error) {
+                Http::json(['error' => $error], 422);
+                return;
+            }
+        }
+        Http::json(self::presentar(Database::actualizarLider((int) $lider['id'], $nombre, $activo, $cupo)));
     }
 
     /**
@@ -170,19 +182,120 @@ final class AdminController
         Http::json(self::presentar(Database::regenerarToken((int) $lider['id'])));
     }
 
-    /** GET /api/admin/estadisticas — datos de la gráfica, consultados en la BD real. */
+    /**
+     * GET /api/admin/estadisticas?evento=ID — datos de la gráfica, consultados en la BD real.
+     * Sin ?evento usa el evento activo.
+     */
     public static function estadisticas(): void
     {
         if (self::guard(false) === null) { return; }
-        $s = Database::estadisticas();
+        $evento = isset($_GET['evento']) && ctype_digit((string) $_GET['evento'])
+            ? Database::eventoPorId((int) $_GET['evento'])
+            : Database::eventoActivo();
+        if (!$evento) {
+            Http::json(['evento' => null, 'inscritos' => 0, 'ingresados' => 0, 'porLider' => []]);
+            return;
+        }
+        $s = Database::estadisticas((int) $evento['id']);
         Http::json([
-            'total'    => $s['total'],
-            'porLider' => array_map(static fn ($l) => [
-                'id'     => (int) $l['id'],
-                'nombre' => $l['nombre'],
-                'activo' => (int) $l['activo'] === 1,
-                'total'  => (int) $l['total'],
+            'evento'     => ['id' => (int) $evento['id'], 'nombre' => $evento['nombre']],
+            'inscritos'  => (int) $s['totales']['inscritos'],
+            'ingresados' => (int) $s['totales']['ingresados'],
+            'porLider'   => array_map(static fn ($l) => [
+                'id'         => (int) $l['id'],
+                'nombre'     => $l['nombre'],
+                'activo'     => (int) $l['activo'] === 1,
+                'cupo'       => (int) $l['cupo'],
+                'inscritos'  => (int) $l['inscritos'],
+                'ingresados' => (int) $l['ingresados'],
             ], $s['porLider']),
         ]);
+    }
+
+    // ---------- Eventos ----------
+
+    private static function presentarEvento(array $e): array
+    {
+        return [
+            'id'         => (int) $e['id'],
+            'nombre'     => $e['nombre'],
+            'fecha'      => $e['fecha'],
+            'activo'     => (int) $e['activo'] === 1,
+            'inscritos'  => (int) ($e['inscritos'] ?? 0),
+            'ingresados' => (int) ($e['ingresados'] ?? 0),
+        ];
+    }
+
+    /** GET /api/admin/eventos */
+    public static function eventos(): void
+    {
+        if (self::guard(false) === null) { return; }
+        Http::json(array_map([self::class, 'presentarEvento'], Database::listarEventos()));
+    }
+
+    /** POST /api/admin/eventos  { nombre, fecha? } */
+    public static function crearEvento(): void
+    {
+        if (($b = self::guard(true)) === null) { return; }
+        [$datos, $error] = Validator::evento($b);
+        if ($error) {
+            Http::json(['error' => $error], 422);
+            return;
+        }
+        Http::json(self::presentarEvento(Database::crearEvento($datos['nombre'], $datos['fecha'])), 201);
+    }
+
+    /** POST /api/admin/eventos/{id}/activar — deja ese evento como el único activo. */
+    public static function activarEvento(string $id): void
+    {
+        if (self::guard(true) === null) { return; }
+        $evento = ctype_digit($id) ? Database::eventoPorId((int) $id) : null;
+        if (!$evento) {
+            Http::json(['error' => 'Evento no encontrado.'], 404);
+            return;
+        }
+        Database::activarEvento((int) $evento['id']);
+        Http::json(['ok' => true]);
+    }
+
+    // ---------- Personas de un líder ----------
+
+    /** GET /api/admin/lideres/{id}/personas?evento=ID (por defecto el evento activo) */
+    public static function personas(string $id): void
+    {
+        if (self::guard(false) === null) { return; }
+        if (!($lider = self::liderOr404($id))) { return; }
+        $evento = isset($_GET['evento']) && ctype_digit((string) $_GET['evento'])
+            ? Database::eventoPorId((int) $_GET['evento'])
+            : Database::eventoActivo();
+        $personas = $evento ? Database::personasDeLider((int) $lider['id'], (int) $evento['id']) : [];
+        Http::json([
+            'lider'    => $lider['nombre'],
+            'evento'   => $evento ? $evento['nombre'] : null,
+            'personas' => array_map(static fn ($p) => [
+                'nombre'     => $p['nombre_completo'],
+                'cedula'     => $p['cedula'],
+                'telefono'   => $p['telefono'],
+                'ubicacion'  => $p['ubicacion'],
+                'ingreso_en' => $p['ingreso_en'],
+                'qr'         => Http::url('/i/' . $p['token_qr']),
+            ], $personas),
+        ]);
+    }
+
+    // ---------- Validadores ----------
+
+    /** GET /api/admin/validadores */
+    public static function validadores(): void
+    {
+        if (self::guard(false) === null) { return; }
+        Http::json(['autorizados' => Database::contarDispositivos(), 'pin_configurado' => Validador::pinConfigurado()]);
+    }
+
+    /** POST /api/admin/validadores/revocar — desautoriza todos los celulares. */
+    public static function revocarValidadores(): void
+    {
+        if (self::guard(true) === null) { return; }
+        Http::json(['revocados' => Database::revocarDispositivos()]);
     }
 }

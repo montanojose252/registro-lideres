@@ -20,6 +20,18 @@ Se eligió así porque corre tal cual en hosting compartido (GoDaddy cPanel), si
 | Correo | Opcional, formato válido |
 | Autorización de datos | Casilla obligatoria. Texto **borrador** en `app/views/partials/autorizacion-datos.php`: completa los `[CAMPOS]` y hazlo revisar antes de publicar |
 
+## Eventos, cupo e ingreso con QR
+
+- **Eventos:** se crean en `/admin` y solo uno está **activo**. El registro y el ingreso usan siempre el evento activo.
+- **Cupo:** cada líder tiene un cupo por evento (5 por defecto), editable en `/admin` → botón **Cupo**.
+- **QR de la persona:** al registrarse recibe un QR personal (token aleatorio asociado a su cédula) que vale para todos sus eventos.
+  Lo puede recuperar en `/mi-qr` con cédula + celular, y el admin lo descarga desde **Personas**.
+- **Validadores:** al escanear un QR, el celular pide el **PIN de validador** solo la primera vez (`validador_pin_hash` en config).
+  Luego muestra la ficha y el botón **Registrar ingreso** (una sola vez por evento). Desde `/admin` se desautorizan todos los celulares.
+- **Panel del líder:** `/lider/{token_panel}` muestra "ingresados X de N" del evento activo. El enlace sale en la columna **Mi panel** del Excel.
+- Una cédula ya registrada solo puede inscribirse a otro evento con el **mismo celular** (nadie usa datos ajenos conociendo solo la cédula).
+- Base desplegada con la versión anterior: ejecutar **una vez** `database/migracion_002_eventos_ingresos.sql` (con respaldo previo).
+
 ## Estructura
 
 ```
@@ -54,7 +66,14 @@ registro-lideres/
 | POST | `/api/admin/lideres` | Crear líder `{nombre}` |
 | POST | `/api/admin/lideres/{id}` | Editar `{nombre?, activo?}` |
 | POST | `/api/admin/lideres/{id}/regenerar` | Nuevo token (invalida enlace y QR anteriores) |
-| GET  | `/api/admin/estadisticas` | Datos de la gráfica |
+| GET  | `/api/admin/estadisticas?evento=` | Datos de la gráfica (inscritos vs ingresados) |
+| GET  | `/qr/{token}` | Descarga del QR de registro del líder |
+| GET  | `/mi-qr` · POST `/api/mi-qr` | Recuperar el QR de ingreso (cédula + celular) |
+| GET/POST | `/i/{token_qr}` | Validación de ingreso (PIN la primera vez, luego registrar ingreso) |
+| GET  | `/lider/{token_panel}` | Panel privado del líder |
+| GET/POST | `/api/admin/eventos`, POST `/api/admin/eventos/{id}/activar` | Eventos |
+| GET  | `/api/admin/lideres/{id}/personas` | Personas del líder en un evento |
+| GET  | `/api/admin/validadores` · POST `/api/admin/validadores/revocar` | Celulares de validadores |
 
 ## Ejecutar en local
 

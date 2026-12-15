@@ -19,21 +19,47 @@
   </header>
 
   <main class="admin">
+    <!-- Eventos -->
+    <section class="card">
+      <h2>Eventos</h2>
+      <p class="muted small">El evento <strong>activo</strong> es el que recibe registros y en el que se marcan los ingresos.</p>
+      <form id="form-evento" class="form-inline" novalidate>
+        <input id="evento-nombre" placeholder="Nombre del evento" required minlength="3" maxlength="120">
+        <input id="evento-fecha" type="date" aria-label="Fecha del evento">
+        <button class="btn" type="submit">Crear evento</button>
+      </form>
+      <p id="msg-evento" class="mensaje" role="status" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Evento</th><th>Fecha</th><th class="num">Inscritos</th><th class="num">Ingresados</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="tabla-eventos"></tbody>
+        </table>
+      </div>
+    </section>
+
     <!-- Panel de visualización -->
     <section class="card">
       <div class="section-head">
-        <h2>Personas registradas</h2>
-        <button id="btn-actualizar" class="btn btn-ghost" type="button">Actualizar</button>
+        <h2>Inscritos e ingresos por líder</h2>
+        <div class="acciones">
+          <select id="sel-evento" class="compacto" aria-label="Evento de la gráfica"></select>
+          <button id="btn-actualizar" class="btn btn-ghost" type="button">Actualizar</button>
+        </div>
       </div>
-      <div class="kpi">
-        <span class="kpi-label">Total general</span>
-        <span id="kpi-total" class="kpi-value">–</span>
+      <div class="kpis">
+        <div class="kpi">
+          <span class="kpi-label">Inscritos</span>
+          <span id="kpi-total" class="kpi-value">–</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Ingresados</span>
+          <span id="kpi-ingresados" class="kpi-value">–</span>
+        </div>
       </div>
-      <p class="muted small">Desglose por líder</p>
       <div id="chart-wrap" class="chart-wrap">
-        <canvas id="grafica" role="img" aria-label="Personas registradas por líder"></canvas>
+        <canvas id="grafica" role="img" aria-label="Inscritos e ingresados por líder"></canvas>
       </div>
-      <p id="chart-vacio" class="muted" hidden>Aún no hay líderes creados.</p>
+      <p id="chart-vacio" class="muted" hidden>No hay datos: crea un evento y líderes.</p>
     </section>
 
     <!-- Gestión de líderes -->
@@ -55,13 +81,36 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Líder</th><th class="num">Personas</th><th>Estado</th><th>Enlace</th><th>Acciones</th></tr>
+            <tr><th>Líder</th><th class="num">Inscritos / cupo</th><th class="num">Ingresados</th><th>Estado</th><th>Enlace</th><th>Acciones</th></tr>
           </thead>
           <tbody id="tabla-lideres"></tbody>
         </table>
       </div>
+      <p class="muted small">Inscritos e ingresados corresponden al evento activo. El cupo aplica a cada evento.</p>
+    </section>
+
+    <!-- Validadores de ingreso -->
+    <section class="card">
+      <h2>Validadores de ingreso</h2>
+      <p class="muted small">Los celulares quedan autorizados al escribir el PIN de validador la primera vez que escanean un QR.</p>
+      <p id="validadores-info" class="muted"></p>
+      <button id="btn-revocar" class="btn btn-ghost" type="button">Desautorizar todos los celulares</button>
+      <p id="msg-validadores" class="mensaje" role="status" aria-live="polite"></p>
     </section>
   </main>
+
+  <!-- Personas de un líder -->
+  <dialog id="dlg-personas" class="dlg-ancho">
+    <h3 id="personas-titulo"></h3>
+    <p id="personas-evento" class="muted small"></p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Nombre</th><th>Cédula</th><th>Celular</th><th>Comuna</th><th>Ingreso</th><th></th></tr></thead>
+        <tbody id="tabla-personas"></tbody>
+      </table>
+    </div>
+    <div class="actions"><button id="personas-cerrar" class="btn btn-ghost" type="button">Cerrar</button></div>
+  </dialog>
 
   <!-- Modal del QR -->
   <dialog id="dlg-qr">

@@ -19,6 +19,8 @@ final class Database
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
                 PDO::ATTR_EMULATE_PREPARES   => false,
             ]);
+            // Hora de Colombia para NOW() y CURRENT_TIMESTAMP (el servidor puede estar en otra zona).
+            self::$pdo->prepare('SET time_zone = ?')->execute([config('db_time_zone') ?? '-05:00']);
         }
         return self::$pdo;
     }
@@ -28,37 +30,75 @@ final class Database
         return bin2hex(random_bytes(16)); // 32 caracteres hex, 128 bits de entropía
     }
 
-    // ---------- Líderes ----------
+    /** Ejecuta $fn dentro de una transacción; si algo falla, no queda nada a medias. */
+    private static function transaccion(callable $fn)
+    {
+        $pdo = self::pdo();
+        $pdo->beginTransaction();
+        try {
+            $r = $fn($pdo);
+            $pdo->commit();
+            return $r;
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    private static function uno(string $sql, array $params = []): ?array
+    {
+        $st = self::pdo()->prepare($sql);
+        $st->execute($params);
+        return $st->fetch() ?: null;
+    }
+
+    private static function todos(string $sql, array $params = []): array
+    {
+        $st = self::pdo()->prepare($sql);
+        $st->execute($params);
+        return $st->fetchAll();
+    }
+
+    // =====================================================================
+    // Líderes
+    // =====================================================================
 
     public static function liderPorToken(string $token): ?array
     {
-        $st = self::pdo()->prepare('SELECT id, nombre, activo FROM lideres WHERE token = ?');
-        $st->execute([$token]);
-        return $st->fetch() ?: null;
+        return self::uno('SELECT id, nombre, activo, cupo FROM lideres WHERE token = ?', [$token]);
+    }
+
+    public static function liderPorTokenPanel(string $token): ?array
+    {
+        return self::uno('SELECT id, nombre, activo, cupo FROM lideres WHERE token_panel = ?', [$token]);
     }
 
     public static function liderPorId(int $id): ?array
     {
-        $st = self::pdo()->prepare('SELECT id, nombre, token, activo, creado_en FROM lideres WHERE id = ?');
-        $st->execute([$id]);
-        return $st->fetch() ?: null;
+        return self::uno(
+            'SELECT id, nombre, token, token_panel, cupo, activo, creado_en FROM lideres WHERE id = ?',
+            [$id]
+        );
     }
 
-    public static function listarLideres(): array
+    /** Líderes con sus inscritos e ingresados en el evento indicado (0 si no hay evento). */
+    public static function listarLideres(?int $eventoId): array
     {
-        return self::pdo()->query(
-            'SELECT l.id, l.nombre, l.token, l.activo, l.creado_en, COUNT(p.id) AS total_personas
+        return self::todos(
+            'SELECT l.id, l.nombre, l.token, l.token_panel, l.cupo, l.activo, l.creado_en,
+                    COUNT(i.id) AS inscritos, COUNT(i.ingreso_en) AS ingresados
              FROM lideres l
-             LEFT JOIN personas p ON p.lider_id = l.id
-             GROUP BY l.id, l.nombre, l.token, l.activo, l.creado_en
-             ORDER BY l.nombre'
-        )->fetchAll();
+             LEFT JOIN inscripciones i ON i.lider_id = l.id AND i.evento_id = ?
+             GROUP BY l.id, l.nombre, l.token, l.token_panel, l.cupo, l.activo, l.creado_en
+             ORDER BY l.nombre',
+            [$eventoId ?? 0]
+        );
     }
 
     public static function crearLider(string $nombre): array
     {
-        $st = self::pdo()->prepare('INSERT INTO lideres (nombre, token) VALUES (?, ?)');
-        $st->execute([$nombre, self::generarToken()]);
+        $st = self::pdo()->prepare('INSERT INTO lideres (nombre, token, token_panel) VALUES (?, ?, ?)');
+        $st->execute([$nombre, self::generarToken(), self::generarToken()]);
         return self::liderPorId((int) self::pdo()->lastInsertId());
     }
 
@@ -72,35 +112,28 @@ final class Database
      */
     public static function importarLideres(array $filas): array
     {
-        $pdo = self::pdo();
-        $existe = $pdo->prepare('SELECT 1 FROM lideres WHERE nombre = ? LIMIT 1');
-        $crear = $pdo->prepare('INSERT INTO lideres (nombre, token) VALUES (?, ?)');
-        $creados = 0;
-        $omitidos = [];
-
-        $pdo->beginTransaction();
-        try {
+        return self::transaccion(function (PDO $pdo) use ($filas) {
+            $existe = $pdo->prepare('SELECT 1 FROM lideres WHERE nombre = ? LIMIT 1');
+            $crear = $pdo->prepare('INSERT INTO lideres (nombre, token, token_panel) VALUES (?, ?, ?)');
+            $creados = 0;
+            $omitidos = [];
             foreach ($filas as $f) {
                 $existe->execute([$f['nombre']]);
                 if ($existe->fetchColumn()) {
                     $omitidos[] = ['fila' => $f['fila'], 'nombre' => $f['nombre'], 'motivo' => 'ya existe'];
                     continue;
                 }
-                $crear->execute([$f['nombre'], self::generarToken()]);
+                $crear->execute([$f['nombre'], self::generarToken(), self::generarToken()]);
                 $creados++;
             }
-            $pdo->commit();
-        } catch (Throwable $e) {
-            $pdo->rollBack(); // si algo falla no queda una carga a medias
-            throw $e;
-        }
-        return ['creados' => $creados, 'omitidos' => $omitidos];
+            return ['creados' => $creados, 'omitidos' => $omitidos];
+        });
     }
 
-    public static function actualizarLider(int $id, string $nombre, bool $activo): array
+    public static function actualizarLider(int $id, string $nombre, bool $activo, int $cupo): array
     {
-        $st = self::pdo()->prepare('UPDATE lideres SET nombre = ?, activo = ? WHERE id = ?');
-        $st->execute([$nombre, $activo ? 1 : 0, $id]);
+        $st = self::pdo()->prepare('UPDATE lideres SET nombre = ?, activo = ?, cupo = ? WHERE id = ?');
+        $st->execute([$nombre, $activo ? 1 : 0, $cupo, $id]);
         return self::liderPorId($id);
     }
 
@@ -111,21 +144,182 @@ final class Database
         return self::liderPorId($id);
     }
 
-    // ---------- Personas ----------
+    // =====================================================================
+    // Eventos
+    // =====================================================================
 
-    public static function crearPersona(int $liderId, array $d): void
+    public static function eventoActivo(): ?array
     {
-        $st = self::pdo()->prepare(
-            'INSERT INTO personas (lider_id, nombre_completo, cedula, telefono, direccion, ubicacion_id, correo)
-             VALUES (?, ?, ?, ?, ?, ?, ?)'
-        );
-        $st->execute([
-            $liderId, $d['nombre_completo'], $d['cedula'], $d['telefono'],
-            $d['direccion'], $d['ubicacion_id'], $d['correo'],
-        ]);
+        return self::uno('SELECT id, nombre, fecha FROM eventos WHERE activo = 1 ORDER BY id DESC LIMIT 1');
     }
 
-    // ---------- Catálogo de comunas y corregimientos ----------
+    public static function eventoPorId(int $id): ?array
+    {
+        return self::uno('SELECT id, nombre, fecha, activo FROM eventos WHERE id = ?', [$id]);
+    }
+
+    public static function listarEventos(): array
+    {
+        return self::todos(
+            'SELECT e.id, e.nombre, e.fecha, e.activo, e.creado_en,
+                    COUNT(i.id) AS inscritos, COUNT(i.ingreso_en) AS ingresados
+             FROM eventos e
+             LEFT JOIN inscripciones i ON i.evento_id = e.id
+             GROUP BY e.id, e.nombre, e.fecha, e.activo, e.creado_en
+             ORDER BY e.id DESC'
+        );
+    }
+
+    public static function crearEvento(string $nombre, ?string $fecha): array
+    {
+        $st = self::pdo()->prepare('INSERT INTO eventos (nombre, fecha) VALUES (?, ?)');
+        $st->execute([$nombre, $fecha]);
+        return self::eventoPorId((int) self::pdo()->lastInsertId());
+    }
+
+    /** Deja un único evento activo. */
+    public static function activarEvento(int $id): void
+    {
+        self::transaccion(function (PDO $pdo) use ($id) {
+            $pdo->exec('UPDATE eventos SET activo = 0 WHERE activo = 1');
+            $pdo->prepare('UPDATE eventos SET activo = 1 WHERE id = ?')->execute([$id]);
+        });
+    }
+
+    // =====================================================================
+    // Registro (inscripción) y QR de la persona
+    // =====================================================================
+
+    /**
+     * Inscribe a una persona en el evento a través del líder, respetando el cupo.
+     * El líder se bloquea (FOR UPDATE) para que dos envíos simultáneos no superen el cupo.
+     *
+     * - Cédula nueva: crea la persona con su token_qr.
+     * - Cédula existente: solo se inscribe si el celular coincide (así nadie modifica ni usa
+     *   los datos de otra persona conociendo solo su cédula). Sus datos no se sobrescriben.
+     *
+     * @return array{estado: string, token_qr?: string, nombre?: string}
+     *   estado: ok | cupo_lleno | ya_inscrito | cedula_otro_celular
+     */
+    public static function inscribir(int $liderId, int $eventoId, array $d): array
+    {
+        return self::transaccion(function (PDO $pdo) use ($liderId, $eventoId, $d) {
+            $lider = $pdo->prepare('SELECT cupo FROM lideres WHERE id = ? FOR UPDATE');
+            $lider->execute([$liderId]);
+            $cupo = (int) $lider->fetchColumn();
+
+            $cuenta = $pdo->prepare('SELECT COUNT(*) FROM inscripciones WHERE lider_id = ? AND evento_id = ?');
+            $cuenta->execute([$liderId, $eventoId]);
+            if ((int) $cuenta->fetchColumn() >= $cupo) {
+                return ['estado' => 'cupo_lleno'];
+            }
+
+            $buscar = $pdo->prepare('SELECT id, telefono, token_qr, nombre_completo FROM personas WHERE cedula = ? FOR UPDATE');
+            $buscar->execute([$d['cedula']]);
+            $persona = $buscar->fetch();
+
+            if ($persona) {
+                if (!hash_equals($persona['telefono'], $d['telefono'])) {
+                    return ['estado' => 'cedula_otro_celular'];
+                }
+                $ya = $pdo->prepare('SELECT 1 FROM inscripciones WHERE persona_id = ? AND evento_id = ?');
+                $ya->execute([$persona['id'], $eventoId]);
+                if ($ya->fetchColumn()) {
+                    return ['estado' => 'ya_inscrito'];
+                }
+                $personaId = (int) $persona['id'];
+                $tokenQr = $persona['token_qr'];
+                $nombre = $persona['nombre_completo'];
+            } else {
+                $tokenQr = self::generarToken();
+                $pdo->prepare(
+                    'INSERT INTO personas (nombre_completo, cedula, telefono, direccion, ubicacion_id, correo, token_qr)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)'
+                )->execute([
+                    $d['nombre_completo'], $d['cedula'], $d['telefono'],
+                    $d['direccion'], $d['ubicacion_id'], $d['correo'], $tokenQr,
+                ]);
+                $personaId = (int) $pdo->lastInsertId();
+                $nombre = $d['nombre_completo'];
+            }
+
+            $pdo->prepare('INSERT INTO inscripciones (persona_id, lider_id, evento_id) VALUES (?, ?, ?)')
+                ->execute([$personaId, $liderId, $eventoId]);
+
+            return ['estado' => 'ok', 'token_qr' => $tokenQr, 'nombre' => $nombre];
+        });
+    }
+
+    /** Cupo usado por el líder en el evento. */
+    public static function inscritosLiderEvento(int $liderId, int $eventoId): int
+    {
+        $st = self::pdo()->prepare('SELECT COUNT(*) FROM inscripciones WHERE lider_id = ? AND evento_id = ?');
+        $st->execute([$liderId, $eventoId]);
+        return (int) $st->fetchColumn();
+    }
+
+    /** Para recuperar el QR: exige cédula y celular. */
+    public static function personaPorCedulaYCelular(string $cedula, string $telefono): ?array
+    {
+        $p = self::uno('SELECT nombre_completo, telefono, token_qr FROM personas WHERE cedula = ?', [$cedula]);
+        return ($p && hash_equals($p['telefono'], $telefono)) ? $p : null;
+    }
+
+    /** Persona del QR + su inscripción en el evento indicado (si la tiene). */
+    public static function personaParaIngreso(string $tokenQr, int $eventoId): ?array
+    {
+        return self::uno(
+            'SELECT p.nombre_completo, p.cedula, u.nombre AS ubicacion,
+                    i.id AS inscripcion_id, i.ingreso_en, l.nombre AS lider
+             FROM personas p
+             JOIN ubicaciones u ON u.id = p.ubicacion_id
+             LEFT JOIN inscripciones i ON i.persona_id = p.id AND i.evento_id = ?
+             LEFT JOIN lideres l ON l.id = i.lider_id
+             WHERE p.token_qr = ?',
+            [$eventoId, $tokenQr]
+        );
+    }
+
+    /** Marca el ingreso una sola vez. Devuelve false si ya estaba marcado. */
+    public static function registrarIngreso(int $inscripcionId, int $dispositivoId): bool
+    {
+        $st = self::pdo()->prepare(
+            'UPDATE inscripciones SET ingreso_en = NOW(), ingreso_dispositivo_id = ?
+             WHERE id = ? AND ingreso_en IS NULL'
+        );
+        $st->execute([$dispositivoId, $inscripcionId]);
+        return $st->rowCount() === 1;
+    }
+
+    /** Personas inscritas por un líder en un evento (para /admin y para el panel del líder). */
+    public static function personasDeLider(int $liderId, int $eventoId): array
+    {
+        return self::todos(
+            'SELECT p.nombre_completo, p.cedula, p.telefono, u.nombre AS ubicacion, p.token_qr,
+                    i.creado_en, i.ingreso_en
+             FROM inscripciones i
+             JOIN personas p ON p.id = i.persona_id
+             JOIN ubicaciones u ON u.id = p.ubicacion_id
+             WHERE i.lider_id = ? AND i.evento_id = ?
+             ORDER BY p.nombre_completo',
+            [$liderId, $eventoId]
+        );
+    }
+
+    /** Resumen por evento para el panel del líder. */
+    public static function resumenLiderPorEvento(int $liderId): array
+    {
+        return self::todos(
+            'SELECT e.id, e.nombre, e.fecha, e.activo,
+                    COUNT(i.id) AS inscritos, COUNT(i.ingreso_en) AS ingresados
+             FROM eventos e
+             LEFT JOIN inscripciones i ON i.evento_id = e.id AND i.lider_id = ?
+             GROUP BY e.id, e.nombre, e.fecha, e.activo
+             HAVING e.activo = 1 OR COUNT(i.id) > 0
+             ORDER BY e.id DESC',
+            [$liderId]
+        );
+    }
 
     public static function ubicaciones(): array
     {
@@ -134,26 +328,74 @@ final class Database
         )->fetchAll();
     }
 
-    // ---------- Consulta que alimenta la gráfica (siempre sobre la BD real) ----------
+    // =====================================================================
+    // Dispositivos de validadores y control de intentos
+    // =====================================================================
 
-    public static function estadisticas(): array
+    public static function crearDispositivo(string $tokenHash): int
+    {
+        self::pdo()->prepare('INSERT INTO dispositivos (token_hash) VALUES (?)')->execute([$tokenHash]);
+        return (int) self::pdo()->lastInsertId();
+    }
+
+    public static function dispositivoValido(string $tokenHash): ?int
+    {
+        $d = self::uno('SELECT id FROM dispositivos WHERE token_hash = ? AND revocado = 0', [$tokenHash]);
+        if (!$d) {
+            return null;
+        }
+        self::pdo()->prepare('UPDATE dispositivos SET ultimo_uso = NOW() WHERE id = ?')->execute([$d['id']]);
+        return (int) $d['id'];
+    }
+
+    public static function contarDispositivos(): int
+    {
+        return (int) self::pdo()->query('SELECT COUNT(*) FROM dispositivos WHERE revocado = 0')->fetchColumn();
+    }
+
+    public static function revocarDispositivos(): int
+    {
+        return self::pdo()->exec('UPDATE dispositivos SET revocado = 1 WHERE revocado = 0');
+    }
+
+    /** true si la IP superó $max intentos fallidos del tipo en los últimos $minutos. */
+    public static function bloqueadoPorIntentos(string $tipo, string $ip, int $max = 10, int $minutos = 15): bool
+    {
+        $st = self::pdo()->prepare(
+            'SELECT COUNT(*) FROM intentos WHERE tipo = ? AND ip = ? AND creado_en > (NOW() - INTERVAL ? MINUTE)'
+        );
+        $st->execute([$tipo, $ip, $minutos]);
+        return (int) $st->fetchColumn() >= $max;
+    }
+
+    public static function registrarIntentoFallido(string $tipo, string $ip): void
     {
         $pdo = self::pdo();
-        $pdo->beginTransaction(); // misma "foto" de datos para el total y el desglose
-        try {
-            $total = (int) $pdo->query('SELECT COUNT(*) FROM personas')->fetchColumn();
-            $porLider = $pdo->query(
-                'SELECT l.id, l.nombre, l.activo, COUNT(p.id) AS total
+        $pdo->prepare('INSERT INTO intentos (tipo, ip) VALUES (?, ?)')->execute([$tipo, $ip]);
+        $pdo->exec('DELETE FROM intentos WHERE creado_en < (NOW() - INTERVAL 1 DAY)'); // limpieza
+    }
+
+    // =====================================================================
+    // Consulta que alimenta la gráfica (siempre sobre la BD real)
+    // =====================================================================
+
+    public static function estadisticas(int $eventoId): array
+    {
+        return self::transaccion(function (PDO $pdo) use ($eventoId) {
+            $tot = $pdo->prepare(
+                'SELECT COUNT(*) AS inscritos, COUNT(ingreso_en) AS ingresados FROM inscripciones WHERE evento_id = ?'
+            );
+            $tot->execute([$eventoId]);
+            $porLider = $pdo->prepare(
+                'SELECT l.id, l.nombre, l.activo, l.cupo,
+                        COUNT(i.id) AS inscritos, COUNT(i.ingreso_en) AS ingresados
                  FROM lideres l
-                 LEFT JOIN personas p ON p.lider_id = l.id
-                 GROUP BY l.id, l.nombre, l.activo
-                 ORDER BY total DESC, l.nombre'
-            )->fetchAll();
-            $pdo->commit();
-        } catch (Throwable $e) {
-            $pdo->rollBack();
-            throw $e;
-        }
-        return ['total' => $total, 'porLider' => $porLider];
+                 LEFT JOIN inscripciones i ON i.lider_id = l.id AND i.evento_id = ?
+                 GROUP BY l.id, l.nombre, l.activo, l.cupo
+                 ORDER BY inscritos DESC, l.nombre'
+            );
+            $porLider->execute([$eventoId]);
+            return ['totales' => $tot->fetch(), 'porLider' => $porLider->fetchAll()];
+        });
     }
 }
