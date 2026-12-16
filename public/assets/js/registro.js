@@ -149,6 +149,19 @@
     msg.className = 'mensaje ' + (tipo === 'ok' ? 'ok-msg' : 'error-msg');
   }
 
+  // "Registrar otra persona": oculta el boleto y vuelve a mostrar el formulario limpio.
+  document.getElementById('qr-persona-otra').addEventListener('click', () => {
+    document.getElementById('qr-persona').hidden = true;
+    form.reset();
+    if (selLider) selLider.value = '';
+    form.querySelectorAll('.error').forEach((e) => { e.textContent = ''; });
+    form.querySelectorAll('[aria-invalid]').forEach((e) => e.setAttribute('aria-invalid', 'false'));
+    setMensaje('', '');
+    form.hidden = false;
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    form.elements.nombre_completo.focus();
+  });
+
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     setMensaje('', '');
@@ -169,7 +182,8 @@
         form.reset();
         form.hidden = true; // el formulario se reemplaza por el QR de ingreso
         document.getElementById('qr-persona-titulo').textContent = body.mensaje || 'Registro guardado.';
-        QrUtil.mostrarQrPersona(body.nombre, body.qr);
+        QrUtil.mostrarQrPersona(body.nombre, body.qr, body.boleto);
+        document.getElementById('qr-persona-otra').hidden = false;
       } else {
         if (body.lider_lleno) quitarLider(body.lider_lleno); // ya no tiene cupo: sale de la lista
         if (body.campos) {

@@ -148,18 +148,52 @@ window.QrUtil = (function () {
     return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
   }
 
-  /** Muestra el bloque #qr-persona (partials/qr-persona.php) con el QR de ingreso de la persona. */
-  function mostrarQrPersona(nombre, url) {
-    const png = dataUrl(url);
+  /**
+   * Comparte la imagen con la función de compartir del celular (WhatsApp la recibe como foto).
+   * Donde no existe (muchos computadores), la descarga.
+   */
+  async function compartir(dataUrl, nombreArchivo, texto) {
+    try {
+      const bin = atob(dataUrl.slice(dataUrl.indexOf(',') + 1));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const archivo = new File([bytes], nombreArchivo, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        await navigator.share({ files: [archivo], text: texto || '' });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // la persona cerró el menú de compartir
+    }
+    descargar(dataUrl, nombreArchivo);
+  }
+
+  /**
+   * Muestra el bloque #qr-persona (partials/qr-persona.php).
+   * Con `boleto` ({evento, fecha, lider, cedula}) muestra y comparte el boleto completo; sin él, solo el QR.
+   */
+  function mostrarQrPersona(nombre, url, boleto) {
+    const png = boleto ? QrUtilBoleto(nombre, url, boleto) : dataUrl(url);
+    const archivo = (boleto ? 'boleto-' : 'mi-qr-ingreso-') + (slug(nombre) || 'persona') + '.png';
     document.getElementById('qr-persona-nombre').textContent = nombre;
-    document.getElementById('qr-persona-img').src = png;
+    const img = document.getElementById('qr-persona-img');
+    img.src = png;
+    img.classList.toggle('boleto-img', !!boleto);
+    if (boleto) img.alt = 'Tu boleto de entrada con el código QR';
     const a = document.getElementById('qr-persona-descargar');
     a.href = png;
-    a.download = `mi-qr-ingreso-${slug(nombre) || 'persona'}.png`;
+    a.download = archivo;
+    if (boleto) a.textContent = 'Descargar boleto';
+    document.getElementById('qr-persona-compartir').onclick = () =>
+      compartir(png, archivo, boleto ? `Boleto de entrada: ${boleto.evento}` : 'Mi código QR de ingreso');
     const sec = document.getElementById('qr-persona');
     sec.hidden = false;
     sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  return { dataUrl, slug, mostrarQrPersona, boleto, descargar };
+  function QrUtilBoleto(nombre, url, b) {
+    return boleto({ evento: b.evento, fecha: b.fecha, nombre, cedula: b.cedula, lider: b.lider, qr: url });
+  }
+
+  return { dataUrl, slug, mostrarQrPersona, boleto, descargar, compartir };
 })();

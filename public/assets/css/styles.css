@@ -127,3 +127,5 @@ dialog.dlg-ancho .actions { justify-content: flex-end; margin-top: 1rem; }
 .combo-lista li.activo, .combo-lista li[data-id]:hover { background: #eef4fc; }
 .combo-lista li[aria-selected="true"] { font-weight: 600; }
 .combo-lista .combo-vacio { color: var(--muted); cursor: default; }
+.qr-persona-acciones { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin: .5rem 0; }
+.qr-persona img.boleto-img { width: 320px; image-rendering: auto; border: 1px solid var(--border); border-radius: 8px; }

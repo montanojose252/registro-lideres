@@ -217,7 +217,7 @@ final class Database
      * - Cédula existente: solo se inscribe si el celular coincide (así nadie modifica ni usa
      *   los datos de otra persona conociendo solo su cédula). Sus datos no se sobrescriben.
      *
-     * @return array{estado: string, token_qr?: string, nombre?: string}
+     * @return array{estado: string, token_qr?: string, nombre?: string, cedula?: string}
      *   estado: ok | cupo_lleno | ya_inscrito | cedula_otro_celular
      */
     public static function inscribir(int $liderId, int $eventoId, array $d): array
@@ -251,7 +251,7 @@ final class Database
                     // Estaba desactivada en este evento: se reactiva con el líder de este enlace (ya se validó el cupo).
                     $pdo->prepare('UPDATE inscripciones SET activa = 1, desactivada_en = NULL, lider_id = ? WHERE id = ?')
                         ->execute([$liderId, $previa['id']]);
-                    return ['estado' => 'ok', 'token_qr' => $persona['token_qr'], 'nombre' => $persona['nombre_completo']];
+                    return ['estado' => 'ok', 'token_qr' => $persona['token_qr'], 'nombre' => $persona['nombre_completo'], 'cedula' => $d['cedula']];
                 }
                 $personaId = (int) $persona['id'];
                 $tokenQr = $persona['token_qr'];
@@ -272,7 +272,7 @@ final class Database
             $pdo->prepare('INSERT INTO inscripciones (persona_id, lider_id, evento_id) VALUES (?, ?, ?)')
                 ->execute([$personaId, $liderId, $eventoId]);
 
-            return ['estado' => 'ok', 'token_qr' => $tokenQr, 'nombre' => $nombre];
+            return ['estado' => 'ok', 'token_qr' => $tokenQr, 'nombre' => $nombre, 'cedula' => $d['cedula']];
         });
     }
 

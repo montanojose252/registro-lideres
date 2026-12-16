@@ -47,6 +47,9 @@ Se eligió así porque corre tal cual en hosting compartido (GoDaddy cPanel), si
   los últimos 4 dígitos y líder) y **Descargar los N boletos (ZIP)** por líder.
   Requiere `boletos_token` en `config/config.php` (`php -r "echo bin2hex(random_bytes(16)), PHP_EOL;"`). Quien tenga el
   enlace puede descargar todos los boletos: compártelo solo con quien los envía; para invalidarlo, cambia el token.
+- **Compartir por WhatsApp:** al registrarse (y en la página de boletos) el botón usa la función de compartir del
+  celular y envía el boleto como foto; donde no existe (computador) lo descarga. **Registrar otra persona** limpia el
+  formulario sin recargar.
 - Los dos enlaces aparecen en `/admin` → **Formulario general y boletos**, con botón para copiarlos.
 
 ## Estructura

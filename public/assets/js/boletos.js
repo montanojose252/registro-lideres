@@ -152,10 +152,16 @@
       const filas = personas.map((p) => el('tr', {}, [
         el('td', { text: p.nombre }),
         el('td', { class: 'mono', text: p.cedula }),
-        el('td', {}, [el('button', {
-          class: 'btn btn-sm', type: 'button', text: 'Descargar boleto',
-          onclick: () => QrUtil.descargar(pngBoleto(g, p), nombreArchivo(p)),
-        })]),
+        el('td', { class: 'acciones' }, [
+          el('button', {
+            class: 'btn btn-sm', type: 'button', text: 'Compartir por WhatsApp',
+            onclick: () => QrUtil.compartir(pngBoleto(g, p), nombreArchivo(p), `Boleto de entrada: ${datos.evento.nombre}`),
+          }),
+          el('button', {
+            class: 'btn btn-sm btn-ghost', type: 'button', text: 'Descargar boleto',
+            onclick: () => QrUtil.descargar(pngBoleto(g, p), nombreArchivo(p)),
+          }),
+        ]),
       ]));
       const det = el('details', { 'data-lider': String(g.lider_id) }, [
         el('summary', { text: `${g.lider} (${g.personas.length})` }),

@@ -74,11 +74,11 @@ final class PublicController
             Http::json(['error' => 'El cupo de este enlace ya está completo. Comunícate con tu líder.'], 409);
             return;
         }
-        self::responderInscripcion($r, $evento);
+        self::responderInscripcion($r, $evento, $lider);
     }
 
     /** Respuesta común del registro (enlace del líder y formulario general), salvo el caso cupo_lleno. */
-    private static function responderInscripcion(array $r, array $evento): void
+    private static function responderInscripcion(array $r, array $evento, array $lider): void
     {
         switch ($r['estado']) {
             case 'ya_inscrito':
@@ -102,6 +102,13 @@ final class PublicController
             'nombre'  => $r['nombre'],
             'evento'  => $evento['nombre'],
             'qr'      => Http::url('/i/' . $r['token_qr']),
+            // Datos para dibujar el boleto en el navegador (cédula enmascarada: últimos 4 dígitos).
+            'boleto'  => [
+                'evento' => $evento['nombre'],
+                'fecha'  => $evento['fecha'],
+                'lider'  => $lider['nombre'],
+                'cedula' => self::cedulaOculta((string) $r['cedula']),
+            ],
         ], 201);
     }
 
@@ -164,12 +171,18 @@ final class PublicController
             ], 409);
             return;
         }
-        self::responderInscripcion($r, $evento);
+        self::responderInscripcion($r, $evento, $lider);
     }
 
     // =====================================================================
     // Boletos de entrada agrupados por líder (enlace público secreto, sin login)
     // =====================================================================
+
+    /** Cédula con solo los últimos 4 dígitos visibles: ******5678 */
+    private static function cedulaOculta(string $c): string
+    {
+        return str_repeat('*', max(0, strlen($c) - 4)) . substr($c, -4);
+    }
 
     /** Token del enlace público de boletos (config 'boletos_token'); null si no está configurado. */
     public static function boletosToken(): ?string
@@ -212,7 +225,7 @@ final class PublicController
             $c = (string) $b['cedula'];
             $grupos[$id]['personas'][] = [
                 'nombre' => $b['nombre_completo'],
-                'cedula' => str_repeat('*', max(0, strlen($c) - 4)) . substr($c, -4),
+                'cedula' => self::cedulaOculta($c),
                 'qr'     => Http::url('/i/' . $b['token_qr']),
             ];
         }
