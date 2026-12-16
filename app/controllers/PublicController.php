@@ -42,7 +42,7 @@ final class PublicController
         Http::view('registro', [
             'lider'       => $lider['nombre'],
             'evento'      => $evento['nombre'],
-            'token'       => $token,
+            'endpoint'    => '/api/registro/' . $token,
             'ubicaciones' => Database::ubicaciones(),
         ]);
     }
@@ -70,10 +70,17 @@ final class PublicController
         }
 
         $r = Database::inscribir((int) $lider['id'], (int) $evento['id'], $datos);
+        if ($r['estado'] === 'cupo_lleno') {
+            Http::json(['error' => 'El cupo de este enlace ya está completo. Comunícate con tu líder.'], 409);
+            return;
+        }
+        self::responderInscripcion($r, $evento);
+    }
+
+    /** Respuesta común del registro (enlace del líder y formulario general), salvo el caso cupo_lleno. */
+    private static function responderInscripcion(array $r, array $evento): void
+    {
         switch ($r['estado']) {
-            case 'cupo_lleno':
-                Http::json(['error' => 'El cupo de este enlace ya está completo. Comunícate con tu líder.'], 409);
-                return;
             case 'ya_inscrito':
                 Http::json([
                     'error'  => 'Ya estás inscrito(a) en este evento. Si perdiste tu QR, recupéralo en "Recuperar mi QR".',
@@ -96,6 +103,123 @@ final class PublicController
             'evento'  => $evento['nombre'],
             'qr'      => Http::url('/i/' . $r['token_qr']),
         ], 201);
+    }
+
+    // =====================================================================
+    // Formulario general: la persona elige su líder en una lista desplegable
+    // =====================================================================
+
+    /** GET /registro — mismo formulario, con la lista de líderes activos que aún tienen cupo en el evento activo. */
+    public static function formularioGeneral(): void
+    {
+        $evento = Database::eventoActivo();
+        if (!$evento) {
+            self::mensaje('Registro cerrado', 'En este momento no hay un evento abierto para registro.', 200);
+            return;
+        }
+        $lideres = Database::lideresConCupo((int) $evento['id']);
+        if (!$lideres) {
+            self::mensaje('Cupos completos', "Todos los cupos para \"{$evento['nombre']}\" están completos.", 200);
+            return;
+        }
+        Http::view('registro', [
+            'lider'       => null,
+            'lideres'     => $lideres,
+            'evento'      => $evento['nombre'],
+            'endpoint'    => '/api/registro',
+            'ubicaciones' => Database::ubicaciones(),
+        ]);
+    }
+
+    /** POST /api/registro — igual que el registro por enlace, pero el líder llega en lider_id y se valida en el servidor. */
+    public static function registrarGeneral(): void
+    {
+        $evento = Database::eventoActivo();
+        if (!$evento) {
+            Http::json(['error' => 'En este momento no hay un evento abierto para registro.'], 409);
+            return;
+        }
+        $body = Http::jsonBody();
+        $idsUbicacion = array_map('intval', array_column(Database::ubicaciones(), 'id'));
+        [$datos, $errores] = Validator::persona($body, $idsUbicacion);
+
+        // El líder debe existir y estar activo; el cupo lo vuelve a verificar inscribir() dentro de la transacción.
+        $liderId = $body['lider_id'] ?? null;
+        $lider = (is_int($liderId) || (is_string($liderId) && ctype_digit($liderId)))
+            ? Database::liderPorId((int) $liderId) : null;
+        if (!$lider || (int) $lider['activo'] !== 1) {
+            $errores['lider_id'] = 'Selecciona tu líder de la lista.';
+        }
+        if ($errores) {
+            Http::json(['error' => 'Revisa los campos marcados.', 'campos' => $errores], 422);
+            return;
+        }
+
+        $r = Database::inscribir((int) $lider['id'], (int) $evento['id'], $datos);
+        if ($r['estado'] === 'cupo_lleno') {
+            Http::json([
+                'error'       => 'Ese líder acaba de completar su cupo. Elige otro líder de la lista.',
+                'campos'      => ['lider_id' => 'Cupo completo: elige otro líder.'],
+                'lider_lleno' => (int) $lider['id'],
+            ], 409);
+            return;
+        }
+        self::responderInscripcion($r, $evento);
+    }
+
+    // =====================================================================
+    // Boletos de entrada agrupados por líder (enlace público secreto, sin login)
+    // =====================================================================
+
+    /** Token del enlace público de boletos (config 'boletos_token'); null si no está configurado. */
+    public static function boletosToken(): ?string
+    {
+        $t = (string) (config('boletos_token') ?? '');
+        return Validator::token($t) ? $t : null;
+    }
+
+    private static function boletosAutorizado(string $token): bool
+    {
+        $esperado = self::boletosToken();
+        return $esperado !== null && hash_equals($esperado, $token);
+    }
+
+    /** GET /boletos/{token} — página con buscador y descarga de boletos por líder. */
+    public static function boletos(string $token): void
+    {
+        if (!self::boletosAutorizado($token)) {
+            Http::view('enlace-invalido', [], 404);
+            return;
+        }
+        Http::view('boletos', ['endpoint' => '/api/boletos/' . $token]);
+    }
+
+    /**
+     * GET /api/boletos/{token} — inscritos activos del evento activo, agrupados por líder.
+     * Solo lo necesario para el boleto: la cédula sale enmascarada y no se envían celular ni dirección.
+     */
+    public static function boletosDatos(string $token): void
+    {
+        if (!self::boletosAutorizado($token)) {
+            Http::json(['error' => 'Enlace no válido.'], 404);
+            return;
+        }
+        $evento = Database::eventoActivo();
+        $grupos = [];
+        foreach ($evento ? Database::boletosEvento((int) $evento['id']) : [] as $b) {
+            $id = (int) $b['lider_id'];
+            $grupos[$id] ??= ['lider_id' => $id, 'lider' => $b['lider'], 'personas' => []];
+            $c = (string) $b['cedula'];
+            $grupos[$id]['personas'][] = [
+                'nombre' => $b['nombre_completo'],
+                'cedula' => str_repeat('*', max(0, strlen($c) - 4)) . substr($c, -4),
+                'qr'     => Http::url('/i/' . $b['token_qr']),
+            ];
+        }
+        Http::json([
+            'evento'  => $evento ? ['nombre' => $evento['nombre'], 'fecha' => $evento['fecha']] : null,
+            'lideres' => array_values($grupos),
+        ]);
     }
 
     /**

@@ -276,6 +276,36 @@ final class Database
         });
     }
 
+    /** Líderes activos que aún tienen cupo en el evento (lista desplegable del formulario general). */
+    public static function lideresConCupo(int $eventoId): array
+    {
+        return self::todos(
+            'SELECT l.id, l.nombre
+             FROM lideres l
+             LEFT JOIN inscripciones i ON i.lider_id = l.id AND i.evento_id = ? AND i.activa = 1
+             WHERE l.activo = 1
+             GROUP BY l.id, l.nombre, l.cupo
+             HAVING COUNT(i.id) < l.cupo
+             ORDER BY l.nombre',
+            [$eventoId]
+        );
+    }
+
+    /** Inscripciones activas del evento con lo necesario para generar el boleto, ordenadas por líder. */
+    public static function boletosEvento(int $eventoId): array
+    {
+        return self::todos(
+            'SELECT l.id AS lider_id, l.nombre AS lider, i.id AS inscripcion_id,
+                    p.nombre_completo, p.cedula, p.token_qr
+             FROM inscripciones i
+             JOIN personas p ON p.id = i.persona_id
+             JOIN lideres l ON l.id = i.lider_id
+             WHERE i.evento_id = ? AND i.activa = 1
+             ORDER BY l.nombre, l.id, p.nombre_completo',
+            [$eventoId]
+        );
+    }
+
     /** Cupo usado por el líder en el evento. */
     public static function inscritosLiderEvento(int $liderId, int $eventoId): int
     {

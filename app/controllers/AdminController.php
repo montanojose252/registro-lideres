@@ -76,7 +76,11 @@ final class AdminController
             Http::view('login', ['error' => $error, 'csrf' => Auth::csrf()], $error ? 401 : 200);
             return;
         }
-        Http::view('admin', ['csrf' => Auth::csrf()]);
+        Http::view('admin', [
+            'csrf'           => Auth::csrf(),
+            'formularioUrl'  => Http::url('/registro'),
+            'boletosUrl'     => PublicController::boletosToken() ? Http::url('/boletos/' . PublicController::boletosToken()) : null,
+        ]);
     }
 
     /** POST /admin/salir */

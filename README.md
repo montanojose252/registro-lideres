@@ -37,6 +37,18 @@ Se eligió así porque corre tal cual en hosting compartido (GoDaddy cPanel), si
 - **Eliminar líderes:** botón **Eliminar** en la tabla de líderes. Solo procede si el líder no tiene personas inscritas en ningún
   evento; si tiene, se pide usar **Desactivar** para no perder registros ni ingresos.
 
+## Formulario general y boletos por líder
+
+- **Formulario general:** `/registro` (público). Mismos campos que el enlace del líder más una lista desplegable de
+  **líderes con buscador**. Solo aparecen líderes activos con cupo disponible en el evento activo (usa el cupo de cada
+  líder); al llenarse, el líder sale de la lista. Al registrarse muestra el QR igual que el enlace del líder.
+- **Boletos por líder:** `/boletos/{boletos_token}` (público, sin login). Inscritos activos del evento activo agrupados
+  por líder, con buscador por líder o nombre. Botón **Descargar boleto** (PNG con evento, fecha, QR, nombre, cédula con
+  los últimos 4 dígitos y líder) y **Descargar los N boletos (ZIP)** por líder.
+  Requiere `boletos_token` en `config/config.php` (`php -r "echo bin2hex(random_bytes(16)), PHP_EOL;"`). Quien tenga el
+  enlace puede descargar todos los boletos: compártelo solo con quien los envía; para invalidarlo, cambia el token.
+- Los dos enlaces aparecen en `/admin` → **Formulario general y boletos**, con botón para copiarlos.
+
 ## Estructura
 
 ```
@@ -65,6 +77,8 @@ registro-lideres/
 |---|---|---|
 | GET  | `/r/{token}` | Formulario de registro del líder |
 | POST | `/api/registro/{token}` | Guarda la persona (JSON) |
+| GET  | `/registro` · POST `/api/registro` | Formulario general (la persona elige su líder) |
+| GET  | `/boletos/{boletos_token}` · GET `/api/boletos/{boletos_token}` | Boletos agrupados por líder (público con token) |
 | GET/POST | `/admin` | Ingreso y panel de administración |
 | POST | `/admin/salir` | Cerrar sesión |
 | GET  | `/api/admin/lideres` | Lista de líderes con enlace y total |

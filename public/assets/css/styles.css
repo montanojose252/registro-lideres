@@ -108,3 +108,12 @@ dialog.dlg-ancho .actions { justify-content: flex-end; margin-top: 1rem; }
 .fila-inactiva td { color: var(--muted); }
 .fila-inactiva td:first-child { text-decoration: line-through; }
 .form-estado { margin: 0; }
+
+/* ---------- Formulario general y boletos por líder ---------- */
+.enlace-publico { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .25rem 0 1rem; }
+.form-card.boletos-card { max-width: 760px; }
+.buscador { width: 100%; margin: .5rem 0; }
+.boletos-lista details { border: 1px solid var(--border); border-radius: 8px; padding: .5rem .75rem; margin-top: .5rem; }
+.boletos-lista summary { cursor: pointer; font-weight: 600; }
+.boletos-lista .acciones { margin-top: .5rem; }
+.boletos-lista .table-wrap { margin-top: .5rem; }

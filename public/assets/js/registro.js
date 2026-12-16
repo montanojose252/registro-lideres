@@ -15,6 +15,34 @@
     correo:          { req: false, re: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, msg: 'Correo electrónico no válido.' },
   };
 
+  // Formulario general (/registro): lista desplegable de líderes con buscador.
+  const selLider = form.elements.lider_id || null;
+  const buscarLider = document.getElementById('lider_buscar');
+  let quitarLider = () => {};
+  if (selLider) {
+    reglas.lider_id = { req: true, re: /^[0-9]+$/, msg: 'Selecciona tu líder de la lista.', vacio: 'Selecciona tu líder de la lista.' };
+    // Copia de las opciones originales para poder filtrarlas sin perderlas.
+    const opciones = Array.from(selLider.options).filter((o) => o.value).map((o) => ({ value: o.value, text: o.textContent }));
+    const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+    function filtrarLideres() {
+      const q = sinTildes(buscarLider.value.trim());
+      const actual = selLider.value;
+      const visibles = opciones.filter((o) => !q || sinTildes(o.text).includes(q));
+      const vacia = new Option(visibles.length ? 'Selecciona tu líder' : 'Ningún líder coincide con la búsqueda', '');
+      selLider.replaceChildren(vacia, ...visibles.map((o) => new Option(o.text, o.value)));
+      if (visibles.some((o) => o.value === actual)) selLider.value = actual;
+      else if (visibles.length === 1) selLider.value = visibles[0].value; // una sola coincidencia: se selecciona
+    }
+    quitarLider = (id) => {
+      const i = opciones.findIndex((o) => o.value === String(id));
+      if (i >= 0) opciones.splice(i, 1);
+      selLider.value = '';
+      filtrarLideres();
+    };
+    buscarLider.addEventListener('input', filtrarLideres);
+  }
+
   function normalizar(campo, v) {
     v = v.trim().replace(/\s+/g, ' ');
     if (campo === 'cedula') v = v.replace(/[.\s,]/g, '');
@@ -43,6 +71,7 @@
       if (error) ok = false;
     }
     datos.ubicacion_id = datos.ubicacion_id ? Number(datos.ubicacion_id) : null;
+    if (selLider) datos.lider_id = datos.lider_id ? Number(datos.lider_id) : null;
 
     datos.acepta_tratamiento = form.elements.acepta_tratamiento.checked;
     const errAcepta = datos.acepta_tratamiento ? '' : 'Debes autorizar el tratamiento de tus datos para registrarte.';
@@ -79,6 +108,7 @@
         document.getElementById('qr-persona-titulo').textContent = body.mensaje || 'Registro guardado.';
         QrUtil.mostrarQrPersona(body.nombre, body.qr);
       } else {
+        if (body.lider_lleno) quitarLider(body.lider_lleno); // ya no tiene cupo: sale de la lista
         if (body.campos) {
           Object.entries(body.campos).forEach(([c, t]) => form.elements[c] && mostrarError(c, t));
         }

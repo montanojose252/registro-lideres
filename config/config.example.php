@@ -23,6 +23,12 @@ return [
     //   read -rs -p "PIN: " P; echo; P="$P" php -r 'echo password_hash(getenv("P"), PASSWORD_DEFAULT), PHP_EOL;'; unset P
     'validador_pin_hash' => '',
 
+    // Token del enlace público de boletos por líder: {base_url}/boletos/{boletos_token} (sin login).
+    // Quien tenga el enlace puede descargar los boletos de todos, compártelo solo con quien los envía.
+    // Generarlo (32 caracteres hex):  php -r "echo bin2hex(random_bytes(16)), PHP_EOL;"
+    // Para invalidar el enlace, cámbialo por uno nuevo. Vacío = enlace deshabilitado.
+    'boletos_token' => '',
+
     // Zona horaria de la base de datos para las horas de registro e ingreso (Colombia = -05:00).
     'db_time_zone' => '-05:00',
 

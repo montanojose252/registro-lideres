@@ -485,6 +485,9 @@
     }
   });
 
+  // Copiar los enlaces públicos (formulario general y boletos)
+  document.querySelectorAll('.btn-copiar').forEach((b) => b.addEventListener('click', () => copiar(b.dataset.copiar, b)));
+
   // ------------------------------------------------------------- Carga
   async function refrescar() {
     try {

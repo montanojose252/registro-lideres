@@ -89,6 +89,25 @@
       <p class="muted small">Inscritos e ingresados corresponden al evento activo. El cupo aplica a cada evento.</p>
     </section>
 
+    <!-- Enlaces públicos: formulario general y boletos por líder -->
+    <section class="card">
+      <h2>Formulario general y boletos</h2>
+      <p class="muted small">Formulario general: la persona elige su líder en la lista; los líderes con el cupo completo no aparecen.</p>
+      <p class="enlace-publico">
+        <a class="mono small" href="<?= Http::e($formularioUrl) ?>" target="_blank" rel="noopener"><?= Http::e($formularioUrl) ?></a>
+        <button class="btn btn-sm btn-ghost btn-copiar" type="button" data-copiar="<?= Http::e($formularioUrl) ?>">Copiar enlace</button>
+      </p>
+      <p class="muted small">Boletos por líder (sin login): cualquiera con este enlace puede descargar los boletos, compártelo solo con quien los envía.</p>
+      <?php if ($boletosUrl): ?>
+        <p class="enlace-publico">
+          <a class="mono small" href="<?= Http::e($boletosUrl) ?>" target="_blank" rel="noopener"><?= Http::e($boletosUrl) ?></a>
+          <button class="btn btn-sm btn-ghost btn-copiar" type="button" data-copiar="<?= Http::e($boletosUrl) ?>">Copiar enlace</button>
+        </p>
+      <?php else: ?>
+        <p class="error-msg small">Enlace deshabilitado: falta configurar <code>boletos_token</code> en config/config.php.</p>
+      <?php endif; ?>
+    </section>
+
     <!-- Validadores de ingreso -->
     <section class="card">
       <h2>Validadores de ingreso</h2>

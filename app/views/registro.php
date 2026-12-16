@@ -11,12 +11,29 @@
   <main class="card form-card">
     <h1>Formulario de registro</h1>
     <!-- Escape de salida: el nombre del líder viene de la BD y se imprime con Http::e() -->
-    <p class="muted">Registro gestionado por <strong><?= Http::e($lider) ?></strong></p>
+    <?php if ($lider !== null): ?>
+      <p class="muted">Registro gestionado por <strong><?= Http::e($lider) ?></strong></p>
+    <?php endif; ?>
     <p class="muted small">Evento: <strong><?= Http::e($evento) ?></strong> ·
       ¿Ya te registraste? <a href="<?= Http::e($base) ?>/mi-qr">Recuperar mi QR</a></p>
 
     <form id="form-registro" novalidate
-          data-endpoint="<?= Http::e($base . '/api/registro/' . $token) ?>">
+          data-endpoint="<?= Http::e($base . $endpoint) ?>">
+      <?php if (!empty($lideres)): ?>
+        <!-- Formulario general: la persona busca y elige su líder (solo aparecen líderes con cupo en el evento activo) -->
+        <div class="field">
+          <label for="lider_buscar">Líder *</label>
+          <input id="lider_buscar" type="search" placeholder="Escribe para buscar tu líder" autocomplete="off"
+                 aria-controls="lider_id">
+          <select id="lider_id" name="lider_id" required>
+            <option value="">Selecciona tu líder</option>
+            <?php foreach ($lideres as $l): ?>
+              <option value="<?= (int) $l['id'] ?>"><?= Http::e($l['nombre']) ?></option>
+            <?php endforeach; ?>
+          </select>
+          <small class="error" data-for="lider_id"></small>
+        </div>
+      <?php endif; ?>
       <div class="field">
         <label for="nombre_completo">Nombre completo *</label>
         <input id="nombre_completo" name="nombre_completo" required maxlength="120" autocomplete="name">
