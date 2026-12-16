@@ -7,5 +7,5 @@
     <a id="qr-persona-descargar" class="btn btn-ghost">Descargar mi QR</a>
     <button id="qr-persona-otra" class="btn btn-ghost" type="button" hidden>Registrar otra persona</button>
   </div>
-  <p class="muted small">Preséntalo en la entrada de cada evento en el que estés inscrito(a). Es personal: no lo compartas.</p>
+  <p class="muted small">Preséntalo en la entrada de cada evento en el que estés inscrito(a). Es personal: envíalo solo a la persona inscrita.</p>
 </section>
