@@ -15,32 +15,95 @@
     correo:          { req: false, re: /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/, msg: 'Correo electrónico no válido.' },
   };
 
-  // Formulario general (/registro): lista desplegable de líderes con buscador.
+  // Formulario general (/registro): lista desplegable de líderes con búsqueda (combobox).
+  // El texto escrito filtra la lista; el id elegido va en el campo oculto lider_id.
   const selLider = form.elements.lider_id || null;
   const buscarLider = document.getElementById('lider_buscar');
   let quitarLider = () => {};
   if (selLider) {
     reglas.lider_id = { req: true, re: /^[0-9]+$/, msg: 'Selecciona tu líder de la lista.', vacio: 'Selecciona tu líder de la lista.' };
-    // Copia de las opciones originales para poder filtrarlas sin perderlas.
-    const opciones = Array.from(selLider.options).filter((o) => o.value).map((o) => ({ value: o.value, text: o.textContent }));
-    const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const lista = document.getElementById('lider_lista');
+    const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    const items = () => Array.from(lista.querySelectorAll('li[data-id]'));
+    const visibles = () => items().filter((li) => !li.hidden);
+    let activo = -1;
+    const vacio = document.createElement('li');
+    vacio.className = 'combo-vacio';
+    vacio.textContent = 'Ningún líder coincide con la búsqueda';
+    lista.appendChild(vacio);
 
-    function filtrarLideres() {
-      const q = sinTildes(buscarLider.value.trim());
-      const actual = selLider.value;
-      const visibles = opciones.filter((o) => !q || sinTildes(o.text).includes(q));
-      const vacia = new Option(visibles.length ? 'Selecciona tu líder' : 'Ningún líder coincide con la búsqueda', '');
-      selLider.replaceChildren(vacia, ...visibles.map((o) => new Option(o.text, o.value)));
-      if (visibles.some((o) => o.value === actual)) selLider.value = actual;
-      else if (visibles.length === 1) selLider.value = visibles[0].value; // una sola coincidencia: se selecciona
+    function marcarActivo(i) {
+      const v = visibles();
+      v.forEach((li) => li.classList.remove('activo'));
+      activo = v.length ? (i + v.length) % v.length : -1;
+      if (activo >= 0) {
+        v[activo].classList.add('activo');
+        v[activo].scrollIntoView({ block: 'nearest' });
+      }
     }
+    function abrir() {
+      const q = sinTildes(buscarLider.value);
+      // Si el texto es el del líder ya elegido, se muestra toda la lista.
+      const elegido = items().find((li) => li.dataset.id === selLider.value);
+      const filtro = elegido && elegido.textContent === buscarLider.value ? '' : q;
+      items().forEach((li) => { li.hidden = !!filtro && !sinTildes(li.textContent).includes(filtro); });
+      vacio.hidden = visibles().length > 0;
+      lista.hidden = false;
+      buscarLider.setAttribute('aria-expanded', 'true');
+      marcarActivo(filtro ? 0 : -1);
+    }
+    function cerrar() {
+      lista.hidden = true;
+      buscarLider.setAttribute('aria-expanded', 'false');
+    }
+    function elegir(li) {
+      selLider.value = li.dataset.id;
+      buscarLider.value = li.textContent;
+      items().forEach((x) => x.setAttribute('aria-selected', x === li ? 'true' : 'false'));
+      mostrarError('lider_id', '');
+      cerrar();
+    }
+
+    buscarLider.addEventListener('input', () => { selLider.value = ''; abrir(); });
+    buscarLider.addEventListener('focus', abrir);
+    buscarLider.addEventListener('click', abrir);
+    buscarLider.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (lista.hidden) abrir();
+        marcarActivo(activo + (e.key === 'ArrowDown' ? 1 : -1));
+      } else if (e.key === 'Enter' && !lista.hidden) {
+        e.preventDefault(); // Enter elige el líder, no envía el formulario
+        const v = visibles();
+        if (v[activo]) elegir(v[activo]);
+        else if (v.length === 1) elegir(v[0]);
+      } else if (e.key === 'Escape') {
+        cerrar();
+      }
+    });
+    // mousedown + preventDefault: el clic elige antes de que el campo pierda el foco.
+    lista.addEventListener('mousedown', (e) => {
+      const li = e.target.closest('li[data-id]');
+      e.preventDefault();
+      if (li) elegir(li);
+    });
+    buscarLider.addEventListener('blur', () => {
+      if (!selLider.value) {
+        // Si escribió el nombre completo exacto (sin importar tildes) o solo queda una coincidencia, se elige.
+        const q = sinTildes(buscarLider.value);
+        const v = q ? items().filter((li) => sinTildes(li.textContent).includes(q)) : [];
+        const exacto = v.find((li) => sinTildes(li.textContent) === q);
+        if (exacto || v.length === 1) elegir(exacto || v[0]);
+      }
+      cerrar();
+    });
+
     quitarLider = (id) => {
-      const i = opciones.findIndex((o) => o.value === String(id));
-      if (i >= 0) opciones.splice(i, 1);
+      const li = items().find((x) => x.dataset.id === String(id));
+      if (li) li.remove();
       selLider.value = '';
-      filtrarLideres();
+      buscarLider.value = '';
     };
-    buscarLider.addEventListener('input', filtrarLideres);
   }
 
   function normalizar(campo, v) {
@@ -53,7 +116,7 @@
 
   function mostrarError(campo, texto) {
     const el = form.querySelector(`.error[data-for="${campo}"]`);
-    const input = form.elements[campo];
+    const input = campo === 'lider_id' ? buscarLider : form.elements[campo]; // el visible del combobox
     el.textContent = texto || '';               // textContent: nunca se interpreta como HTML
     input.setAttribute('aria-invalid', texto ? 'true' : 'false');
   }

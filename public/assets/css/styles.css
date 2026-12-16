@@ -117,3 +117,13 @@ dialog.dlg-ancho .actions { justify-content: flex-end; margin-top: 1rem; }
 .boletos-lista summary { cursor: pointer; font-weight: 600; }
 .boletos-lista .acciones { margin-top: .5rem; }
 .boletos-lista .table-wrap { margin-top: .5rem; }
+.combo { position: relative; }
+.combo input[role="combobox"] { width: 100%; padding-right: 2rem;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23666' stroke-width='2'/%3E%3C/svg%3E") no-repeat right .8rem center; }
+.combo-lista { position: absolute; top: 100%; left: 0; right: 0; z-index: 10; margin: .25rem 0 0; padding: .25rem 0;
+  list-style: none; max-height: 240px; overflow-y: auto; background: #fff; border: 1px solid var(--border);
+  border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
+.combo-lista li { padding: .55rem .75rem; cursor: pointer; }
+.combo-lista li.activo, .combo-lista li[data-id]:hover { background: #eef4fc; }
+.combo-lista li[aria-selected="true"] { font-weight: 600; }
+.combo-lista .combo-vacio { color: var(--muted); cursor: default; }

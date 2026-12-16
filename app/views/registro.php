@@ -23,14 +23,17 @@
         <!-- Formulario general: la persona busca y elige su líder (solo aparecen líderes con cupo en el evento activo) -->
         <div class="field">
           <label for="lider_buscar">Líder *</label>
-          <input id="lider_buscar" type="search" placeholder="Escribe para buscar tu líder" autocomplete="off"
-                 aria-controls="lider_id">
-          <select id="lider_id" name="lider_id" required>
-            <option value="">Selecciona tu líder</option>
-            <?php foreach ($lideres as $l): ?>
-              <option value="<?= (int) $l['id'] ?>"><?= Http::e($l['nombre']) ?></option>
-            <?php endforeach; ?>
-          </select>
+          <!-- Lista desplegable con búsqueda: al escribir se muestran solo los líderes que coinciden -->
+          <div class="combo">
+            <input id="lider_buscar" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                   aria-controls="lider_lista" placeholder="Escribe o selecciona tu líder" autocomplete="off">
+            <input type="hidden" id="lider_id" name="lider_id" value="">
+            <ul id="lider_lista" class="combo-lista" role="listbox" hidden>
+              <?php foreach ($lideres as $l): ?>
+                <li role="option" data-id="<?= (int) $l['id'] ?>"><?= Http::e($l['nombre']) ?></li>
+              <?php endforeach; ?>
+            </ul>
+          </div>
           <small class="error" data-for="lider_id"></small>
         </div>
       <?php endif; ?>
