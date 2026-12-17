@@ -181,9 +181,15 @@
 
   async function cargar() {
     try {
-      const res = await fetch(pagina.dataset.endpoint, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || 'No se pudieron cargar los boletos.');
+      let r;
+      try {
+        r = await ApiUtil.pedir(pagina.dataset.endpoint, { headers: { Accept: 'application/json' } });
+      } catch (e) {
+        console.error(e);
+        throw new Error('No se pudieron cargar los boletos. Recarga la página e intenta de nuevo.');
+      }
+      const { res, body } = r;
+      if (!res.ok || !body.lideres) throw new Error(body.error || 'No se pudieron cargar los boletos.');
       datos = body;
       $('boletos-evento').textContent = datos.evento ? 'Evento: ' + datos.evento.nombre : '';
       pintar();

@@ -17,7 +17,8 @@
     <?php require APP_ROOT . '/app/views/partials/qr-persona.php'; ?>
   </main>
   <script src="<?= Http::e($base) ?>/assets/vendor/qrcode.js"></script>
-  <script src="<?= Http::e($base) ?>/assets/js/qr-util.js"></script>
-  <script src="<?= Http::e($base) ?>/assets/js/mi-qr.js"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/qr-util.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/qr-util.js') ?>"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/api-util.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/api-util.js') ?>"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/mi-qr.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/mi-qr.js') ?>"></script>
 </body>
 </html>

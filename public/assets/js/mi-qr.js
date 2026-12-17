@@ -18,13 +18,19 @@
     }
     btn.disabled = true;
     try {
-      const res = await fetch(form.dataset.endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ cedula, telefono }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || 'No se pudo buscar el registro.');
+      let r;
+      try {
+        r = await ApiUtil.pedir(form.dataset.endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ cedula, telefono }),
+        });
+      } catch (e) {
+        console.error(e);
+        throw new Error(ApiUtil.mensajeError(e).replace('el registro', 'la búsqueda'));
+      }
+      const { res, body } = r;
+      if (!res.ok || !body.qr) throw new Error(body.error || 'No se pudo buscar el registro.');
       form.hidden = true;
       QrUtil.mostrarQrPersona(body.nombre, body.qr);
     } catch (e) {

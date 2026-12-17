@@ -9,7 +9,8 @@
     <p class="muted small mt">Cada boleto es personal: envíalo solo a la persona inscrita. Recarga la página para ver los inscritos más recientes.</p>
   </main>
   <script src="<?= Http::e($base) ?>/assets/vendor/qrcode.js"></script>
-  <script src="<?= Http::e($base) ?>/assets/js/qr-util.js"></script>
-  <script src="<?= Http::e($base) ?>/assets/js/boletos.js"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/qr-util.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/qr-util.js') ?>"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/api-util.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/api-util.js') ?>"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/boletos.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/boletos.js') ?>"></script>
 </body>
 </html>

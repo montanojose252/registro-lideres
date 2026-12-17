@@ -172,13 +172,12 @@
     }
     btn.disabled = true;
     try {
-      const res = await fetch(form.dataset.endpoint, {
+      const { res, body } = await ApiUtil.pedir(form.dataset.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(datos),
       });
-      const body = await res.json().catch(() => ({}));
-      if (res.ok) {
+      if (res.ok && body.ok && body.qr) {
         form.reset();
         form.hidden = true; // el formulario se reemplaza por el QR de ingreso
         document.getElementById('qr-persona-titulo').textContent = body.mensaje || 'Registro guardado.';
@@ -192,7 +191,8 @@
         setMensaje(body.error || 'No se pudo guardar el registro.', 'error');
       }
     } catch (e) {
-      setMensaje('No hay conexión con el servidor. Intenta de nuevo.', 'error');
+      console.error(e);
+      setMensaje(ApiUtil.mensajeError(e), 'error');
     } finally {
       btn.disabled = false;
     }
