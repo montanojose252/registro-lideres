@@ -54,6 +54,21 @@ final class Auth
         session_destroy();
     }
 
+    /**
+     * Perfil de quien navega, para el menú: 'admin', 'ingreso' (celular del personal de ingreso) o null.
+     * Solo inicia la sesión si ya existe la cookie de admin (los asistentes no reciben cookies).
+     */
+    public static function rolActual(): ?string
+    {
+        if (session_status() === PHP_SESSION_ACTIVE || isset($_COOKIE['rl_admin'])) {
+            self::start();
+            if (self::isAdmin()) {
+                return 'admin';
+            }
+        }
+        return Validador::dispositivoId() ? 'ingreso' : null;
+    }
+
     public static function isAdmin(): bool
     {
         return !empty($_SESSION['admin']);

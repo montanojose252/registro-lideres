@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="<?= Http::e($base) ?>/assets/css/styles.css">
 </head>
 <body>
+<?php require APP_ROOT . '/app/views/partials/nav.php'; ?>
   <main class="card form-card">
     <h1>Formulario de registro</h1>
     <!-- Escape de salida: el nombre del líder viene de la BD y se imprime con Http::e() -->

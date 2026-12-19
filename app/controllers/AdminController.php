@@ -253,6 +253,7 @@ final class AdminController
             'nombre'     => $e['nombre'],
             'fecha'      => $e['fecha'],
             'activo'     => (int) $e['activo'] === 1,
+            'registro_abierto' => (int) ($e['registro_abierto'] ?? 1) === 1,
             'inscritos'  => (int) ($e['inscritos'] ?? 0),
             'ingresados' => (int) ($e['ingresados'] ?? 0),
         ];
@@ -278,6 +279,27 @@ final class AdminController
     }
 
     /** POST /api/admin/eventos/{id}/activar — deja ese evento como el único activo. */
+    /** POST /api/admin/eventos/{id}/registro  { abierto: bool } — abre o cierra el registro del evento. */
+    public static function registroEvento(string $id): void
+    {
+        if (($b = self::guard(true)) === null) { return; }
+        $evento = ctype_digit($id) ? Database::eventoPorId((int) $id) : null;
+        if (!$evento) {
+            Http::json(['error' => 'Evento no encontrado.'], 404);
+            return;
+        }
+        if (!is_bool($b['abierto'] ?? null)) {
+            Http::json(['error' => 'Solicitud inválida.'], 422);
+            return;
+        }
+        if (!array_key_exists('registro_abierto', $evento)) {
+            Http::json(['error' => 'Falta ejecutar database/migracion_004_cerrar_registro.sql en phpMyAdmin.'], 409);
+            return;
+        }
+        Database::cambiarRegistroEvento((int) $evento['id'], $b['abierto']);
+        Http::json(['ok' => true, 'abierto' => $b['abierto']]);
+    }
+
     public static function activarEvento(string $id): void
     {
         if (self::guard(true) === null) { return; }

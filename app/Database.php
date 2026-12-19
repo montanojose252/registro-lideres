@@ -176,22 +176,22 @@ final class Database
 
     public static function eventoActivo(): ?array
     {
-        return self::uno('SELECT id, nombre, fecha FROM eventos WHERE activo = 1 ORDER BY id DESC LIMIT 1');
+        // SELECT *: si aún no se corre la migración 004 (registro_abierto), sigue funcionando.
+        return self::uno('SELECT * FROM eventos WHERE activo = 1 ORDER BY id DESC LIMIT 1');
     }
 
     public static function eventoPorId(int $id): ?array
     {
-        return self::uno('SELECT id, nombre, fecha, activo FROM eventos WHERE id = ?', [$id]);
+        return self::uno('SELECT * FROM eventos WHERE id = ?', [$id]);
     }
 
     public static function listarEventos(): array
     {
         return self::todos(
-            'SELECT e.id, e.nombre, e.fecha, e.activo, e.creado_en,
-                    COUNT(i.id) AS inscritos, COUNT(i.ingreso_en) AS ingresados
+            'SELECT e.*,
+                    (SELECT COUNT(*) FROM inscripciones i WHERE i.evento_id = e.id AND i.activa = 1) AS inscritos,
+                    (SELECT COUNT(i.ingreso_en) FROM inscripciones i WHERE i.evento_id = e.id AND i.activa = 1) AS ingresados
              FROM eventos e
-             LEFT JOIN inscripciones i ON i.evento_id = e.id AND i.activa = 1
-             GROUP BY e.id, e.nombre, e.fecha, e.activo, e.creado_en
              ORDER BY e.id DESC'
         );
     }
@@ -201,6 +201,24 @@ final class Database
         $st = self::pdo()->prepare('INSERT INTO eventos (nombre, fecha) VALUES (?, ?)');
         $st->execute([$nombre, $fecha]);
         return self::eventoPorId((int) self::pdo()->lastInsertId());
+    }
+
+    /** Abre o cierra el registro del evento (requiere la migración 004). */
+    public static function cambiarRegistroEvento(int $id, bool $abierto): void
+    {
+        self::pdo()->prepare('UPDATE eventos SET registro_abierto = ? WHERE id = ?')->execute([$abierto ? 1 : 0, $id]);
+    }
+
+    /** Inscritos activos e ingresados del evento (página de inicio del personal de ingreso). */
+    public static function resumenIngreso(int $eventoId): array
+    {
+        $st = self::pdo()->prepare(
+            'SELECT COUNT(*) AS inscritos, COUNT(ingreso_en) AS ingresados
+             FROM inscripciones WHERE evento_id = ? AND activa = 1'
+        );
+        $st->execute([$eventoId]);
+        $r = $st->fetch();
+        return ['inscritos' => (int) $r['inscritos'], 'ingresados' => (int) $r['ingresados']];
     }
 
     /** Deja un único evento activo. */
@@ -460,6 +478,12 @@ final class Database
     public static function contarDispositivos(): int
     {
         return (int) self::pdo()->query('SELECT COUNT(*) FROM dispositivos WHERE revocado = 0')->fetchColumn();
+    }
+
+    /** Cierra la sesión de un solo celular (botón Salir del personal de ingreso). */
+    public static function revocarDispositivo(string $tokenHash): void
+    {
+        self::pdo()->prepare('UPDATE dispositivos SET revocado = 1 WHERE token_hash = ?')->execute([$tokenHash]);
     }
 
     public static function revocarDispositivos(): int

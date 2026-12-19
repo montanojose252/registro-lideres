@@ -13,6 +13,12 @@ final class PublicController
         return ($lider && (int) $lider['activo'] === 1) ? $lider : null;
     }
 
+    /** El registro del evento está abierto (sin la migración 004, siempre abierto). */
+    private static function registroAbierto(array $evento): bool
+    {
+        return (int) ($evento['registro_abierto'] ?? 1) === 1;
+    }
+
     private static function mensaje(string $titulo, string $texto, int $status): void
     {
         Http::view('mensaje', ['titulo' => $titulo, 'texto' => $texto], $status);
@@ -33,6 +39,10 @@ final class PublicController
         $evento = Database::eventoActivo();
         if (!$evento) {
             self::mensaje('Registro cerrado', 'En este momento no hay un evento abierto para registro.', 200);
+            return;
+        }
+        if (!self::registroAbierto($evento)) {
+            self::mensaje('Registro cerrado', "El registro para \"{$evento['nombre']}\" está cerrado.", 200);
             return;
         }
         if (Database::inscritosLiderEvento((int) $lider['id'], (int) $evento['id']) >= (int) $lider['cupo']) {
@@ -59,6 +69,10 @@ final class PublicController
         $evento = Database::eventoActivo();
         if (!$evento) {
             Http::json(['error' => 'En este momento no hay un evento abierto para registro.'], 409);
+            return;
+        }
+        if (!self::registroAbierto($evento)) {
+            Http::json(['error' => 'El registro para este evento está cerrado.'], 409);
             return;
         }
 
@@ -124,6 +138,10 @@ final class PublicController
             self::mensaje('Registro cerrado', 'En este momento no hay un evento abierto para registro.', 200);
             return;
         }
+        if (!self::registroAbierto($evento)) {
+            self::mensaje('Registro cerrado', "El registro para \"{$evento['nombre']}\" está cerrado.", 200);
+            return;
+        }
         $lideres = Database::lideresConCupo((int) $evento['id']);
         if (!$lideres) {
             self::mensaje('Cupos completos', "Todos los cupos para \"{$evento['nombre']}\" están completos.", 200);
@@ -144,6 +162,10 @@ final class PublicController
         $evento = Database::eventoActivo();
         if (!$evento) {
             Http::json(['error' => 'En este momento no hay un evento abierto para registro.'], 409);
+            return;
+        }
+        if (!self::registroAbierto($evento)) {
+            Http::json(['error' => 'El registro para este evento está cerrado.'], 409);
             return;
         }
         $body = Http::jsonBody();
@@ -313,6 +335,50 @@ final class PublicController
             'recien'  => ($_GET['ok'] ?? '') === '1',
             'error'   => $error,
         ]);
+    }
+
+    // =====================================================================
+    // Perfil del personal de ingreso
+    // =====================================================================
+
+    /** GET /ingreso — inicio del personal de ingreso (o inicio de sesión si el celular no la tiene). */
+    public static function ingresoInicio(?string $error = null): void
+    {
+        if (!Validador::dispositivoId()) {
+            Http::view('ingreso-pin', ['tokenQr' => null, 'error' => $error], $error ? 401 : 200);
+            return;
+        }
+        $evento = Database::eventoActivo();
+        Http::view('ingreso-inicio', [
+            'evento'  => $evento,
+            'resumen' => $evento ? Database::resumenIngreso((int) $evento['id']) : null,
+        ]);
+    }
+
+    /** POST /ingreso — inicia sesión con la contraseña del personal de ingreso; vuelve al QR si venía de uno. */
+    public static function ingresoLogin(): void
+    {
+        $volver = (string) ($_POST['volver'] ?? '');
+        $tokenVolver = preg_match('#^/i/([a-f0-9]{32})$#', $volver, $m) ? $m[1] : null;
+        $error = Validador::autorizar((string) ($_POST['pin'] ?? ''));
+        if ($error) {
+            if ($tokenVolver) {
+                self::ingreso($tokenVolver, $error);
+            } else {
+                self::ingresoInicio($error);
+            }
+            return;
+        }
+        Http::redirect($tokenVolver ? '/i/' . $tokenVolver : '/ingreso');
+    }
+
+    /** POST /ingreso/salir — cierra la sesión de este celular. */
+    public static function ingresoSalir(): void
+    {
+        if (Validador::checkCsrf('salir', $_POST['csrf'] ?? null)) {
+            Validador::salir();
+        }
+        Http::redirect('/ingreso');
     }
 
     /** POST /i/{tokenQr} — autorizar el celular con PIN, o registrar el ingreso. */

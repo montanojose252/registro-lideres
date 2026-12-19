@@ -18,7 +18,8 @@ return [
     //   php -r "echo password_hash('TuClaveSegura', PASSWORD_DEFAULT), PHP_EOL;"
     'admin_password_hash' => '',
 
-    // PIN que escriben los validadores de ingreso la PRIMERA vez en su celular (hash).
+    // Contraseña del PERFIL DE PERSONAL DE INGRESO (antes "PIN de validador"), en hash. Se escribe en /ingreso
+    // (o al escanear un QR sin sesión) y el celular queda con sesión hasta tocar Salir.
     // Usa mínimo 6 caracteres. Generarlo igual que el de admin (en la Terminal de cPanel):
     //   read -rs -p "PIN: " P; echo; P="$P" php -r 'echo password_hash(getenv("P"), PASSWORD_DEFAULT), PHP_EOL;'; unset P
     'validador_pin_hash' => '',

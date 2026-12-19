@@ -10,19 +10,14 @@
   <link rel="stylesheet" href="<?= Http::e($base) ?>/assets/css/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <h1>Registro por líderes</h1>
-    <form method="post" action="<?= Http::e($base) ?>/admin/salir">
-      <input type="hidden" name="csrf" value="<?= Http::e($csrf) ?>">
-      <button class="btn btn-ghost" type="submit">Salir</button>
-    </form>
-  </header>
+<?php require APP_ROOT . '/app/views/partials/nav.php'; ?>
 
   <main class="admin">
     <!-- Eventos -->
     <section class="card">
       <h2>Eventos</h2>
-      <p class="muted small">El evento <strong>activo</strong> es el que recibe registros y en el que se marcan los ingresos.</p>
+      <p class="muted small">El evento <strong>activo</strong> es el que recibe registros y en el que se marcan los ingresos.
+        Con <strong>Cerrar registro</strong> se cierran el formulario general y los enlaces de los líderes de ese evento.</p>
       <form id="form-evento" class="form-inline" novalidate>
         <input id="evento-nombre" placeholder="Nombre del evento" required minlength="3" maxlength="120">
         <input id="evento-fecha" type="date" aria-label="Fecha del evento">
@@ -31,7 +26,7 @@
       <p id="msg-evento" class="mensaje" role="status" aria-live="polite"></p>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Evento</th><th>Fecha</th><th class="num">Inscritos</th><th class="num">Ingresados</th><th>Estado</th><th></th></tr></thead>
+          <thead><tr><th>Evento</th><th>Fecha</th><th class="num">Inscritos</th><th class="num">Ingresados</th><th>Estado</th><th>Registro</th><th></th></tr></thead>
           <tbody id="tabla-eventos"></tbody>
         </table>
       </div>
@@ -95,13 +90,13 @@
       <h2>Formulario general y boletos</h2>
       <p class="muted small">Formulario general: la persona elige su líder en la lista; los líderes con el cupo completo no aparecen.</p>
       <p class="enlace-publico">
-        <a class="mono small" href="<?= Http::e($formularioUrl) ?>" target="_blank" rel="noopener"><?= Http::e($formularioUrl) ?></a>
+        <a class="mono small" href="<?= Http::e($formularioUrl) ?>"><?= Http::e($formularioUrl) ?></a>
         <button class="btn btn-sm btn-ghost btn-copiar" type="button" data-copiar="<?= Http::e($formularioUrl) ?>">Copiar enlace</button>
       </p>
       <p class="muted small">Boletos por líder (sin login): cualquiera con este enlace puede descargar los boletos, compártelo solo con quien los envía.</p>
       <?php if ($boletosUrl): ?>
         <p class="enlace-publico">
-          <a class="mono small" href="<?= Http::e($boletosUrl) ?>" target="_blank" rel="noopener"><?= Http::e($boletosUrl) ?></a>
+          <a class="mono small" href="<?= Http::e($boletosUrl) ?>"><?= Http::e($boletosUrl) ?></a>
           <button class="btn btn-sm btn-ghost btn-copiar" type="button" data-copiar="<?= Http::e($boletosUrl) ?>">Copiar enlace</button>
         </p>
       <?php else: ?>

@@ -70,6 +70,7 @@ final class Http
         http_response_code($status);
         header('Content-Type: text/html; charset=utf-8');
         $base = self::basePath();
+        $rolNav = Auth::rolActual(); // menú de navegación (partials/nav.php); antes de imprimir nada
         extract($vars, EXTR_SKIP);
         require APP_ROOT . '/app/views/' . $name . '.php';
     }

@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 /**
- * Celulares autorizados para validar ingresos.
- * La primera vez el celular escribe el PIN (hash en config: validador_pin_hash); el servidor le entrega
+ * Perfil del personal de ingreso: celulares autorizados para validar ingresos.
+ * Se inicia sesión con la contraseña compartida del personal de ingreso (hash en config: validador_pin_hash,
+ * antes llamado "PIN de validador"); el servidor le entrega
  * una cookie con un token aleatorio de larga duración. En la BD solo se guarda el SHA-256 del token,
  * y desde /admin se pueden desautorizar todos los celulares.
  */
@@ -44,7 +45,7 @@ final class Validador
     public static function autorizar(string $pin): ?string
     {
         if (!self::pinConfigurado()) {
-            return 'El PIN de validadores no está configurado. Avisa al administrador.';
+            return 'La contraseña del personal de ingreso no está configurada. Avisa al administrador.';
         }
         if (Database::bloqueadoPorIntentos('pin', self::ip())) {
             return 'Demasiados intentos fallidos. Espera 15 minutos e intenta de nuevo.';
@@ -52,7 +53,7 @@ final class Validador
         if (!password_verify($pin, (string) config('validador_pin_hash'))) {
             Database::registrarIntentoFallido('pin', self::ip());
             usleep(700000);
-            return 'PIN incorrecto.';
+            return 'Contraseña incorrecta.';
         }
 
         $token = bin2hex(random_bytes(32));
@@ -66,6 +67,22 @@ final class Validador
             'samesite' => 'Lax', // Lax: la cookie viaja al abrir el enlace desde la cámara del celular
         ]);
         return null;
+    }
+
+    /** Cierra la sesión de este celular: revoca su token y borra la cookie. */
+    public static function salir(): void
+    {
+        $t = self::tokenCookie();
+        if ($t) {
+            Database::revocarDispositivo(hash('sha256', $t));
+        }
+        setcookie(self::COOKIE, '', [
+            'expires'  => time() - 3600,
+            'path'     => '/',
+            'secure'   => Auth::https(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
     }
 
     /** Token anti-CSRF del botón "Registrar ingreso", ligado al celular y a la persona. */

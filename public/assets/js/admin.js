@@ -206,13 +206,13 @@
         el('td', { class: 'num' + (lleno ? ' lleno' : ''), text: `${l.inscritos} / ${l.cupo}` }),
         el('td', { class: 'num', text: String(l.ingresados) }),
         el('td', {}, [el('span', { class: 'badge ' + (l.activo ? 'badge-on' : 'badge-off'), text: l.activo ? 'Activo' : 'Inactivo' })]),
-        el('td', {}, [el('a', { href: l.enlace, target: '_blank', rel: 'noopener', class: 'mono small', text: l.enlace })]),
+        el('td', {}, [el('a', { href: l.enlace, class: 'mono small', text: l.enlace })]),
         el('td', { class: 'acciones' }, [
           el('button', { class: 'btn btn-sm', type: 'button', text: 'Personas', onclick: () => verPersonas(l) }),
           el('button', { class: 'btn btn-sm', type: 'button', text: 'Ver QR', onclick: () => abrirQr(l) }),
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Cupo', onclick: () => cambiarCupo(l) }),
           btnCopiar,
-          el('a', { class: 'btn btn-sm btn-ghost', href: l.panel_url, target: '_blank', rel: 'noopener', text: 'Panel del líder' }),
+          el('a', { class: 'btn btn-sm btn-ghost', href: l.panel_url, text: 'Panel del líder' }),
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Editar', onclick: () => editar(l) }),
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: l.activo ? 'Desactivar' : 'Activar', onclick: () => alternar(l) }),
           el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Regenerar enlace', onclick: () => regenerar(l) }),
@@ -324,11 +324,25 @@
     } catch (e) { mensajeEvento(e.message, false); }
   }
 
+  // Abrir / cerrar el registro (formulario general + enlaces de los líderes) de un evento
+  async function cambiarRegistro(ev) {
+    const cerrar = ev.registro_abierto;
+    const texto = cerrar
+      ? `¿Cerrar el registro de "${ev.nombre}"? El formulario general y los enlaces de los líderes dejarán de recibir inscripciones.`
+      : `¿Abrir de nuevo el registro de "${ev.nombre}"?`;
+    if (!window.confirm(texto)) return;
+    try {
+      await api(`/api/admin/eventos/${ev.id}/registro`, { method: 'POST', body: { abierto: !cerrar } });
+      mensajeEvento(cerrar ? 'Registro cerrado.' : 'Registro abierto.', true);
+      refrescar();
+    } catch (e) { mensajeEvento(e.message, false); }
+  }
+
   function pintarEventos(eventos) {
     const tbody = $('tabla-eventos');
     tbody.replaceChildren();
     if (!eventos.length) {
-      tbody.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'muted', text: 'Crea el primer evento para abrir los registros.' })]));
+      tbody.appendChild(el('tr', {}, [el('td', { colspan: '7', class: 'muted', text: 'Crea el primer evento para abrir los registros.' })]));
     }
     eventos.forEach((ev) => {
       tbody.appendChild(el('tr', {}, [
@@ -337,6 +351,14 @@
         el('td', { class: 'num', text: String(ev.inscritos) }),
         el('td', { class: 'num', text: String(ev.ingresados) }),
         el('td', {}, [el('span', { class: 'badge ' + (ev.activo ? 'badge-on' : 'badge-off'), text: ev.activo ? 'Activo' : 'Inactivo' })]),
+        el('td', { class: 'acciones' }, [
+          el('span', { class: 'badge ' + (ev.registro_abierto ? 'badge-on' : 'badge-off'), text: ev.registro_abierto ? 'Abierto' : 'Cerrado' }),
+          el('button', {
+            class: 'btn btn-sm btn-ghost', type: 'button',
+            text: ev.registro_abierto ? 'Cerrar registro' : 'Abrir registro',
+            onclick: () => cambiarRegistro(ev),
+          }),
+        ]),
         el('td', {}, ev.activo ? [] : [el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Activar', onclick: () => activarEvento(ev) })]),
       ]));
     });

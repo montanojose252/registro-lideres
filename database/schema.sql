@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS eventos (
   nombre     VARCHAR(120) NOT NULL,
   fecha      DATE         NULL,
   activo     TINYINT(1)   NOT NULL DEFAULT 0,  -- solo uno activo a la vez (lo garantiza la aplicación)
+  registro_abierto TINYINT(1) NOT NULL DEFAULT 1,  -- 0 = formulario y enlaces de líderes cerrados
   creado_en  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

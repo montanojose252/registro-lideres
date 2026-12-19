@@ -52,6 +52,17 @@ Se eligió así porque corre tal cual en hosting compartido (GoDaddy cPanel), si
   formulario sin recargar.
 - Los dos enlaces aparecen en `/admin` → **Formulario general y boletos**, con botón para copiarlos.
 
+## Personal de ingreso, menú y cierre de registro
+
+- **Perfil de personal de ingreso:** `/ingreso`. Inician sesión con una contraseña compartida (`validador_pin_hash`
+  en config, la misma que antes se llamaba PIN) y el celular queda con sesión hasta tocar **Salir**. Ven el contador
+  de ingresados del evento activo y escanean los QR con la cámara. Desde `/admin` → **Desautorizar todos los
+  celulares** se cierran todas las sesiones.
+- **Menú:** el administrador y el personal de ingreso ven arriba un menú (Administración solo para el admin, Ingreso,
+  Formulario general, Boletos, Recuperar QR, Salir). Todo abre en la misma pestaña. Los asistentes no ven el menú.
+- **Cerrar registro:** en `/admin` → **Eventos**, columna **Registro**, botón **Cerrar/Abrir registro**. Cierra el
+  formulario general y los enlaces de los líderes de ese evento. Requiere `database/migracion_004_cerrar_registro.sql`.
+
 ## Estructura
 
 ```

@@ -8,3 +8,4 @@
   <link rel="stylesheet" href="<?= Http::e($base) ?>/assets/css/styles.css">
 </head>
 <body>
+<?php require APP_ROOT . '/app/views/partials/nav.php'; ?>
