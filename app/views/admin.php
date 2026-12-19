@@ -67,6 +67,7 @@
       <div class="section-head">
         <h2>Líderes</h2>
         <div class="acciones">
+          <button id="btn-cupo-todos" class="btn btn-ghost" type="button">Cambiar cupo de todos los líderes</button>
           <button id="btn-cargar" class="btn btn-ghost" type="button">Cargar Excel</button>
           <input id="archivo-lideres" type="file" accept=".xlsx" hidden>
           <button id="btn-excel" class="btn btn-ghost" type="button">Descargar Excel con QR</button>

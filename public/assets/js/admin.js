@@ -116,6 +116,23 @@
     } catch (e) { mensaje(e.message, false); }
   }
 
+  // Mismo cupo por evento para todos los líderes
+  $('btn-cupo-todos').addEventListener('click', async () => {
+    const v = window.prompt('Nuevo cupo por evento para TODOS los líderes (1 a 1000):');
+    if (v === null) return;
+    const cupo = Number(v.trim());
+    if (!Number.isInteger(cupo) || cupo < 1 || cupo > 1000) {
+      mensaje('El cupo debe ser un número entre 1 y 1000.', false);
+      return;
+    }
+    if (!window.confirm(`¿Poner el cupo de todos los líderes en ${cupo} por evento? Reemplaza el cupo que tenga cada uno.`)) return;
+    try {
+      const r = await api('/api/admin/lideres/cupo', { method: 'POST', body: { cupo } });
+      mensaje(`Cupo actualizado: ${r.lideres} líderes con ${r.cupo} por evento.`, true);
+      refrescar();
+    } catch (e) { mensaje(e.message, false); }
+  });
+
   // Ventana con las personas inscritas por el líder en el evento elegido en la gráfica
   async function verPersonas(lider) {
     try {

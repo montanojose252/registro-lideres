@@ -114,6 +114,18 @@ final class AdminController
         Http::json(self::presentar(Database::crearLider($nombre)), 201);
     }
 
+    /** POST /api/admin/lideres/cupo  { cupo } — mismo cupo por evento para todos los líderes. */
+    public static function cupoTodos(): void
+    {
+        if (($b = self::guard(true)) === null) { return; }
+        [$cupo, $error] = Validator::cupo($b['cupo'] ?? null);
+        if ($error) {
+            Http::json(['error' => $error], 422);
+            return;
+        }
+        Http::json(['ok' => true, 'cupo' => $cupo, 'lideres' => Database::cupoTodosLideres($cupo)]);
+    }
+
     /** POST /api/admin/lideres/{id}  { nombre?, activo? } */
     public static function actualizar(string $id): void
     {

@@ -130,6 +130,13 @@ final class Database
         });
     }
 
+    /** Mismo cupo por evento para todos los líderes. Devuelve cuántos líderes hay. */
+    public static function cupoTodosLideres(int $cupo): int
+    {
+        self::pdo()->prepare('UPDATE lideres SET cupo = ?')->execute([$cupo]);
+        return (int) self::pdo()->query('SELECT COUNT(*) FROM lideres')->fetchColumn();
+    }
+
     public static function actualizarLider(int $id, string $nombre, bool $activo, int $cupo): array
     {
         $st = self::pdo()->prepare('UPDATE lideres SET nombre = ?, activo = ?, cupo = ? WHERE id = ?');
