@@ -145,8 +145,8 @@
 
   <script src="<?= Http::e($base) ?>/assets/vendor/chart.umd.min.js"></script>
   <script src="<?= Http::e($base) ?>/assets/vendor/qrcode.js"></script>
-  <script src="<?= Http::e($base) ?>/assets/js/qr-util.js"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/qr-util.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/qr-util.js') ?>"></script>
   <script src="<?= Http::e($base) ?>/assets/vendor/exceljs.min.js"></script>
-  <script src="<?= Http::e($base) ?>/assets/js/admin.js"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/admin.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/admin.js') ?>"></script>
 </body>
 </html>

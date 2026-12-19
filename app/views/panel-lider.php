@@ -89,6 +89,6 @@ $aviso = $textosAviso[$aviso ?? ''] ?? null;
     <p class="muted small mt">Si alguien no puede asistir, desactívalo para liberar su cupo e inscribir a quien lo reemplace con tu enlace.
       Actualiza la página para ver los ingresos más recientes.</p>
   </main>
-  <script src="<?= Http::e($base) ?>/assets/js/panel-lider.js"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/panel-lider.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/panel-lider.js') ?>"></script>
 </body>
 </html>

@@ -20,7 +20,7 @@
     <p class="muted small">La descarga inicia automáticamente. Si no, usa el botón.</p>
   </main>
   <script src="<?= Http::e($base) ?>/assets/vendor/qrcode.js"></script>
-  <script src="<?= Http::e($base) ?>/assets/js/qr-util.js"></script>
-  <script src="<?= Http::e($base) ?>/assets/js/qr.js"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/qr-util.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/qr-util.js') ?>"></script>
+  <script src="<?= Http::e($base) ?>/assets/js/qr.js?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/js/qr.js') ?>"></script>
 </body>
 </html>
