@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Código QR · <?= Http::e($lider) ?></title>
-  <link rel="stylesheet" href="<?= Http::e($base) ?>/assets/css/styles.css">
+  <link rel="stylesheet" href="<?= Http::e($base) ?>/assets/css/styles.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/styles.css') ?>">
 </head>
 <body>
   <main class="card form-card qr-page" id="qr-page"

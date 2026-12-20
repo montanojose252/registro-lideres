@@ -2,7 +2,7 @@
   <main class="lector" id="lector"
         data-api="<?= Http::e($base . '/api/ingreso/') ?>"
         data-csrf="<?= Http::e($csrf) ?>"
-        data-inicio="<?= Http::e($base . '/ingreso') ?>">
+        data-inicio="<?= Http::e($base . '/ingreso/escanear') ?>">
     <header class="lector-barra">
       <a href="<?= Http::e($base) ?>/ingreso" class="btn btn-sm btn-ghost">‹ Inicio</a>
       <span class="small muted"><?= Http::e($usuario) ?><?= $evento ? ' · ' . Http::e($evento['nombre']) : '' ?></span>

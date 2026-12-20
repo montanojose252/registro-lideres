@@ -4,7 +4,8 @@
 $rutaActual = '/' . trim(substr((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), strlen($base)), '/');
 // Las pantallas de escaneo (ficha /i/... y el lector) van sin menú para no mezclar el proceso de ingreso.
 $pantallaEscaneo = strpos($rutaActual, '/i/') === 0 || $rutaActual === '/ingreso/escanear';
-if (!empty($rolNav) && !$pantallaEscaneo):
+// $sinMenu: pantallas de inicio de sesión y de PIN (el menú aparece solo después de iniciar sesión).
+if (!empty($rolNav) && !$pantallaEscaneo && empty($sinMenu)):
     $boletosToken = PublicController::boletosToken();
     $itemsNav = [];
     if ($rolNav === 'admin') {

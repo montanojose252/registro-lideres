@@ -7,7 +7,7 @@
   <meta name="csrf-token" content="<?= Http::e($csrf) ?>">
   <meta name="base-path" content="<?= Http::e($base) ?>">
   <title>Administración · Registro por líderes</title>
-  <link rel="stylesheet" href="<?= Http::e($base) ?>/assets/css/styles.css">
+  <link rel="stylesheet" href="<?= Http::e($base) ?>/assets/css/styles.css?v=<?= (int) @filemtime(APP_ROOT . '/public/assets/css/styles.css') ?>">
 </head>
 <body>
 <?php require APP_ROOT . '/app/views/partials/nav.php'; ?>
@@ -108,8 +108,9 @@
     <!-- Personal de ingreso: usuarios y sesiones -->
     <section class="card">
       <h2>Personal de ingreso</h2>
-      <p class="muted small">Cada persona del equipo de ingreso entra en <strong>/ingreso</strong> con su usuario y contraseña,
-        una sola vez por celular. Desactivar un usuario o cambiar su contraseña cierra sus sesiones.</p>
+      <p class="muted small">Cada persona del equipo de ingreso entra en <strong>/ingreso</strong> con su usuario y contraseña
+        para ver el menú. Para escanear y registrar ingresos el celular pide el <strong>PIN de ingreso</strong> una sola vez.
+        Desactivar un usuario o cambiar su contraseña cierra sus sesiones.</p>
       <form id="form-usuario" class="form-inline" novalidate autocomplete="off">
         <input id="usuario-nombre" placeholder="Nombre" required maxlength="100">
         <input id="usuario-usuario" placeholder="Usuario (ej.: maria.p)" required maxlength="40" autocapitalize="none">

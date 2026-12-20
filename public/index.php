@@ -30,6 +30,7 @@ $rutas = [
     ['GET',  '#^/ingreso/escanear$#',                       [PublicController::class, 'ingresoEscanear'], false],
     ['GET',  '#^/api/ingreso/([^/]+)$#',                    [PublicController::class, 'lectorConsultar'], false],
     ['POST', '#^/api/ingreso/([^/]+)$#',                    [PublicController::class, 'lectorRegistrar'], false],
+    ['POST', '#^/ingreso/pin$#',                            [PublicController::class, 'ingresoPin'], false],
     ['POST', '#^/ingreso/salir$#',                          [PublicController::class, 'ingresoSalir'], false],
     ['GET',  '#^/i/([^/]+)$#',                              [PublicController::class, 'ingreso'],    false],
     ['POST', '#^/i/([^/]+)$#',                              [PublicController::class, 'ingresoPost'], false],

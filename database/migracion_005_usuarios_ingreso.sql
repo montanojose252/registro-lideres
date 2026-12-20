@@ -1,4 +1,4 @@
--- MIGRACIÓN 005: usuarios y contraseñas para el personal de ingreso (reemplaza el PIN compartido).
+-- MIGRACIÓN 005: usuarios y contraseñas para el personal de ingreso (para el menú; el PIN compartido sigue sirviendo para registrar ingresos).
 -- Ejecútala UNA sola vez en phpMyAdmin → pestaña SQL, ANTES de actualizar el código (Update from Remote).
 -- Después crea los usuarios en /admin → "Personal de ingreso".
 
@@ -20,5 +20,5 @@ ALTER TABLE dispositivos
   ADD CONSTRAINT fk_dispositivos_usuario FOREIGN KEY (usuario_id)
     REFERENCES usuarios_ingreso (id) ON UPDATE CASCADE ON DELETE SET NULL;
 
--- Los celulares autorizados con el PIN anterior deben iniciar sesión de nuevo con usuario y contraseña.
+-- Los celulares autorizados con el PIN anterior deben escribir el PIN una vez más.
 UPDATE dispositivos SET revocado = 1 WHERE usuario_id IS NULL;

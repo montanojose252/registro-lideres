@@ -314,10 +314,9 @@ final class PublicController
             Http::view('enlace-invalido', [], 404);
             return;
         }
-        $dispositivo = Validador::dispositivoId();
-        if (!$dispositivo) {
-            // Celular sin autorizar (o la misma persona viendo su QR): se pide el PIN de validador.
-            Http::view('ingreso-pin', ['tokenQr' => $tokenQr, 'error' => $error], $error ? 401 : 200);
+        if (!Validador::pin()) {
+            // Celular sin autorizar (o la misma persona viendo su QR): se pide el PIN de ingreso.
+            Http::view('ingreso-pin', ['tokenQr' => $tokenQr, 'volver' => '/i/' . $tokenQr, 'error' => $error], $error ? 401 : 200);
             return;
         }
 
@@ -341,33 +340,34 @@ final class PublicController
     // Perfil del personal de ingreso
     // =====================================================================
 
-    /** GET /ingreso — inicio del personal de ingreso (o inicio de sesión si el celular no la tiene). */
+    /** GET /ingreso — inicio del personal de ingreso (o inicio de sesión con usuario si no la tiene). */
     public static function ingresoInicio(?string $error = null): void
     {
-        if (!Validador::dispositivoId()) {
-            Http::view('ingreso-pin', ['tokenQr' => null, 'error' => $error], $error ? 401 : 200);
+        $u = Validador::usuario();
+        if (!$u) {
+            Http::view('ingreso-login', ['error' => $error], $error ? 401 : 200);
             return;
         }
         $evento = Database::eventoActivo();
         Http::view('ingreso-inicio', [
-            'usuario' => Validador::actual()['usuario'],
+            'usuario' => $u['usuario'],
             'evento'  => $evento,
             'resumen' => $evento ? Database::resumenIngreso((int) $evento['id']) : null,
         ]);
     }
 
-    /** GET /ingreso/escanear — lector de QR en la página: escanear, registrar y seguir escaneando. */
+    /** GET /ingreso/escanear — lector de QR en la página: pide el PIN una vez; luego escanear, registrar y seguir. */
     public static function ingresoEscanear(): void
     {
-        $d = Validador::actual();
-        if (!$d) {
-            Http::redirect('/ingreso');
+        if (!Validador::pin()) {
+            Http::view('ingreso-pin', ['tokenQr' => null, 'volver' => '/ingreso/escanear', 'error' => null]);
             return;
         }
         $evento = Database::eventoActivo();
+        $u = Validador::usuario();
         Http::view('ingreso-escanear', [
             'evento'  => $evento,
-            'usuario' => $d['usuario'],
+            'usuario' => $u ? $u['usuario'] : 'PIN de ingreso',
             'csrf'    => Validador::csrf('api'),
         ]);
     }
@@ -402,12 +402,12 @@ final class PublicController
         ]);
     }
 
-    /** Valida sesión del celular, token y (en POST) el token anti-CSRF del lector. */
+    /** Valida el PIN del celular, el token y (en POST) el token anti-CSRF del lector. */
     private static function lectorAutorizado(string $tokenQr, bool $post): ?int
     {
-        $dispositivo = Validador::dispositivoId();
+        $dispositivo = Validador::dispositivoIngreso();
         if (!$dispositivo) {
-            Http::json(['error' => 'Tu sesión terminó. Inicia sesión de nuevo.', 'login' => true], 401);
+            Http::json(['error' => 'Este celular debe ingresar el PIN de nuevo.', 'login' => true], 401);
             return null;
         }
         if (!Validator::token($tokenQr)) {
@@ -441,24 +441,32 @@ final class PublicController
         self::respuestaLector($tokenQr, $recien);
     }
 
-    /** POST /ingreso — inicia sesión con la contraseña del personal de ingreso; vuelve al QR si venía de uno. */
+    /** POST /ingreso — inicia sesión con usuario y contraseña (menú del personal de ingreso). */
     public static function ingresoLogin(): void
+    {
+        $error = Validador::iniciarSesion((string) ($_POST['usuario'] ?? ''), (string) ($_POST['password'] ?? ''));
+        if ($error) {
+            self::ingresoInicio($error);
+            return;
+        }
+        Http::redirect('/ingreso');
+    }
+
+    /** POST /ingreso/pin — autoriza el celular con el PIN y vuelve al lector o a la ficha del QR. */
+    public static function ingresoPin(): void
     {
         $volver = (string) ($_POST['volver'] ?? '');
         $tokenVolver = preg_match('#^/i/([a-f0-9]{32})$#', $volver, $m) ? $m[1] : null;
-        $error = Validador::autorizar((string) ($_POST['usuario'] ?? ''), (string) ($_POST['password'] ?? ''));
+        $destino = $tokenVolver ? '/i/' . $tokenVolver : '/ingreso/escanear';
+        $error = Validador::autorizarPin((string) ($_POST['pin'] ?? ''));
         if ($error) {
-            if ($tokenVolver) {
-                self::ingreso($tokenVolver, $error);
-            } else {
-                self::ingresoInicio($error);
-            }
+            Http::view('ingreso-pin', ['tokenQr' => $tokenVolver, 'volver' => $destino, 'error' => $error], 401);
             return;
         }
-        Http::redirect($tokenVolver ? '/i/' . $tokenVolver : '/ingreso');
+        Http::redirect($destino);
     }
 
-    /** POST /ingreso/salir — cierra la sesión de este celular. */
+    /** POST /ingreso/salir — cierra la sesión de usuario y el PIN de este celular. */
     public static function ingresoSalir(): void
     {
         if (Validador::checkCsrf('salir', $_POST['csrf'] ?? null)) {
@@ -467,7 +475,7 @@ final class PublicController
         Http::redirect('/ingreso');
     }
 
-    /** POST /i/{tokenQr} — registrar el ingreso (el celular debe tener sesión de personal de ingreso). */
+    /** POST /i/{tokenQr} — registrar el ingreso (el celular debe estar autorizado con el PIN). */
     public static function ingresoPost(string $tokenQr): void
     {
         if (!Validator::token($tokenQr)) {
@@ -475,7 +483,7 @@ final class PublicController
             return;
         }
 
-        $dispositivo = Validador::dispositivoId();
+        $dispositivo = Validador::dispositivoIngreso();
         if (!$dispositivo) {
             Http::redirect('/i/' . $tokenQr);
             return;

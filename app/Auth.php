@@ -66,7 +66,7 @@ final class Auth
                 return 'admin';
             }
         }
-        return Validador::dispositivoId() ? 'ingreso' : null;
+        return Validador::usuario() ? 'ingreso' : null; // el menú es para quien inició sesión con usuario
     }
 
     public static function isAdmin(): bool

@@ -18,8 +18,8 @@ return [
     //   php -r "echo password_hash('TuClaveSegura', PASSWORD_DEFAULT), PHP_EOL;"
     'admin_password_hash' => '',
 
-    // Ya no se usa: desde la migración 005 el personal de ingreso entra con usuario y contraseña
-    // creados en /admin → "Personal de ingreso". Se deja vacío.
+    // PIN compartido del personal de ingreso para escanear y registrar ingresos (se pide una vez por celular).
+    // Genera el hash igual que el de admin. El usuario y la contraseña de cada persona (para el menú) se crean en /admin.
     'validador_pin_hash' => '',
 
     // Token del enlace público de boletos por líder: {base_url}/boletos/{boletos_token} (sin login).

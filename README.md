@@ -54,9 +54,12 @@ Se eligió así porque corre tal cual en hosting compartido (GoDaddy cPanel), si
 
 ## Personal de ingreso, menú y cierre de registro
 
-- **Perfil de personal de ingreso:** `/ingreso`. Cada persona entra con **usuario y contraseña** creados en `/admin` →
-  **Personal de ingreso** (requiere `database/migracion_005_usuarios_ingreso.sql`), una sola vez por celular, hasta tocar
-  **Salir**. Desactivar un usuario o cambiarle la contraseña cierra sus sesiones.
+- **PIN de ingreso (registrar entradas):** para escanear o registrar un ingreso el celular pide el **PIN compartido**
+  (`validador_pin_hash` en config) una sola vez, hasta tocar **Salir**.
+- **Usuario del personal de ingreso (menú):** `/ingreso`. Cada persona entra con **usuario y contraseña** creados en
+  `/admin` → **Personal de ingreso** (requiere `database/migracion_005_usuarios_ingreso.sql`) y ve el menú con los demás
+  módulos. Si tiene sesión al registrar, el ingreso queda a su nombre; si no, como "PIN". Desactivar un usuario o
+  cambiarle la contraseña cierra sus sesiones.
 - **Lector de QR:** `/ingreso/escanear` abre la cámara en la página (librería jsQR, Apache 2.0, en
   `public/assets/vendor`). Lee el boleto, muestra la ficha, **Registrar ingreso** y vuelve solo a la cámara. Las pantallas
   de escaneo no muestran el menú. Escanear con la app de cámara del celular (`/i/...`) sigue funcionando.

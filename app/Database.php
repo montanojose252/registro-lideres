@@ -344,10 +344,10 @@ final class Database
                 WHERE i.evento_id = ?
                 ORDER BY l.nombre, i.activa DESC, p.nombre_completo';
         try {
-            return self::todos(sprintf($sql, 'ui.nombre',
+            return self::todos(sprintf($sql, "CASE WHEN i.ingreso_en IS NULL THEN NULL ELSE COALESCE(ui.nombre, 'PIN') END",
                 'LEFT JOIN dispositivos d ON d.id = i.ingreso_dispositivo_id LEFT JOIN usuarios_ingreso ui ON ui.id = d.usuario_id'), [$eventoId]);
         } catch (PDOException $e) {
-            return self::todos(sprintf($sql, 'NULL', ''), [$eventoId]); // sin migración 005
+            return self::todos(sprintf($sql, "CASE WHEN i.ingreso_en IS NULL THEN NULL ELSE 'PIN' END", ''), [$eventoId]); // sin migración 005
         }
     }
 
@@ -479,14 +479,35 @@ final class Database
     // Dispositivos de validadores y control de intentos
     // =====================================================================
 
-    public static function crearDispositivo(string $tokenHash, int $usuarioId): int
+    /** $usuarioId null = celular autorizado con el PIN; con id = sesión de usuario del personal de ingreso. */
+    public static function crearDispositivo(string $tokenHash, ?int $usuarioId): int
     {
-        self::pdo()->prepare('INSERT INTO dispositivos (token_hash, usuario_id) VALUES (?, ?)')->execute([$tokenHash, $usuarioId]);
+        if ($usuarioId === null) {
+            self::pdo()->prepare('INSERT INTO dispositivos (token_hash) VALUES (?)')->execute([$tokenHash]);
+        } else {
+            self::pdo()->prepare('INSERT INTO dispositivos (token_hash, usuario_id) VALUES (?, ?)')->execute([$tokenHash, $usuarioId]);
+        }
         return (int) self::pdo()->lastInsertId();
     }
 
+    /** Celular autorizado con el PIN (no revocado). Devuelve su id o null. */
+    public static function dispositivoPin(string $tokenHash): ?int
+    {
+        try {
+            $id = self::uno('SELECT id FROM dispositivos WHERE token_hash = ? AND revocado = 0 AND usuario_id IS NULL', [$tokenHash]);
+        } catch (PDOException $e) {
+            // Sin la migración 005 no existe usuario_id: todos los dispositivos son de PIN.
+            $id = self::uno('SELECT id FROM dispositivos WHERE token_hash = ? AND revocado = 0', [$tokenHash]);
+        }
+        if (!$id) {
+            return null;
+        }
+        self::pdo()->prepare('UPDATE dispositivos SET ultimo_uso = NOW() WHERE id = ?')->execute([$id['id']]);
+        return (int) $id['id'];
+    }
+
     /**
-     * Celular con sesión válida: no revocado y con un usuario de ingreso activo.
+     * Sesión de usuario válida: no revocada y con un usuario de ingreso activo.
      * @return array{id: int, usuario_id: int, usuario: string}|null
      */
     public static function dispositivoValido(string $tokenHash): ?array
