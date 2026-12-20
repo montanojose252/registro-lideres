@@ -54,10 +54,15 @@ Se eligió así porque corre tal cual en hosting compartido (GoDaddy cPanel), si
 
 ## Personal de ingreso, menú y cierre de registro
 
-- **Perfil de personal de ingreso:** `/ingreso`. Inician sesión con una contraseña compartida (`validador_pin_hash`
-  en config, la misma que antes se llamaba PIN) y el celular queda con sesión hasta tocar **Salir**. Ven el contador
-  de ingresados del evento activo y escanean los QR con la cámara. Desde `/admin` → **Desautorizar todos los
-  celulares** se cierran todas las sesiones.
+- **Perfil de personal de ingreso:** `/ingreso`. Cada persona entra con **usuario y contraseña** creados en `/admin` →
+  **Personal de ingreso** (requiere `database/migracion_005_usuarios_ingreso.sql`), una sola vez por celular, hasta tocar
+  **Salir**. Desactivar un usuario o cambiarle la contraseña cierra sus sesiones.
+- **Lector de QR:** `/ingreso/escanear` abre la cámara en la página (librería jsQR, Apache 2.0, en
+  `public/assets/vendor`). Lee el boleto, muestra la ficha, **Registrar ingreso** y vuelve solo a la cámara. Las pantallas
+  de escaneo no muestran el menú. Escanear con la app de cámara del celular (`/i/...`) sigue funcionando.
+- **Reporte Excel:** `/admin` → Líderes → **Reporte de inscritos por líder (Excel)**: hoja de resumen por líder y hoja con
+  todas las personas de cada líder (datos, estado, fecha de registro, hora de ingreso y quién lo registró). Usa el evento
+  elegido en el selector de la gráfica.
 - **Menú:** el administrador y el personal de ingreso ven arriba un menú (Administración solo para el admin, Ingreso,
   Formulario general, Boletos, Recuperar QR, Salir). Todo abre en la misma pestaña. Los asistentes no ven el menú.
 - **Cerrar registro:** en `/admin` → **Eventos**, columna **Registro**, botón **Cerrar/Abrir registro**. Cierra el

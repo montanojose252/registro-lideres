@@ -57,6 +57,7 @@ $hora = $persona && $persona['ingreso_en'] ? date('h:i a', strtotime($persona['i
         </form>
       <?php endif; ?>
     <?php endif; ?>
+    <p class="small mt"><a href="<?= Http::e($base) ?>/ingreso/escanear">Abrir el lector de QR</a></p>
   </main>
 </body>
 </html>

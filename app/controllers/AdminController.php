@@ -360,13 +360,127 @@ final class AdminController
         Http::json(['ok' => true]);
     }
 
+    // ---------- Reporte Excel de inscritos por líder ----------
+
+    /** GET /api/admin/reporte?evento=ID (por defecto el evento activo) — datos para el Excel. */
+    public static function reporte(): void
+    {
+        if (self::guard(false) === null) { return; }
+        $evento = isset($_GET['evento']) && ctype_digit((string) $_GET['evento'])
+            ? Database::eventoPorId((int) $_GET['evento'])
+            : Database::eventoActivo();
+        if (!$evento) {
+            Http::json(['error' => 'No hay un evento para el reporte.'], 404);
+            return;
+        }
+        Http::json([
+            'evento'   => ['nombre' => $evento['nombre'], 'fecha' => $evento['fecha']],
+            'lideres'  => array_map(static fn ($l) => [
+                'nombre'     => $l['nombre'],
+                'activo'     => (int) $l['activo'] === 1,
+                'cupo'       => (int) $l['cupo'],
+                'inscritos'  => (int) $l['inscritos'],
+                'ingresados' => (int) $l['ingresados'],
+            ], Database::listarLideres((int) $evento['id'])),
+            'personas' => array_map(static fn ($p) => [
+                'lider'          => $p['lider'],
+                'nombre'         => $p['nombre_completo'],
+                'cedula'         => $p['cedula'],
+                'telefono'       => $p['telefono'],
+                'direccion'      => $p['direccion'],
+                'ubicacion'      => $p['ubicacion'],
+                'correo'         => $p['correo'],
+                'activa'         => (int) $p['activa'] === 1,
+                'registro'       => $p['creado_en'],
+                'ingreso'        => $p['ingreso_en'],
+                'registrado_por' => $p['registrado_por'],
+            ], Database::reporteInscritos((int) $evento['id'])),
+        ]);
+    }
+
+    // ---------- Usuarios del personal de ingreso ----------
+
+    private static function presentarUsuario(array $u): array
+    {
+        return [
+            'id'       => (int) $u['id'],
+            'nombre'   => $u['nombre'],
+            'usuario'  => $u['usuario'],
+            'activo'   => (int) $u['activo'] === 1,
+            'ingresos' => (int) ($u['ingresos'] ?? 0),
+            'sesiones' => (int) ($u['sesiones'] ?? 0),
+        ];
+    }
+
+    /** GET /api/admin/usuarios-ingreso */
+    public static function usuariosIngreso(): void
+    {
+        if (self::guard(false) === null) { return; }
+        try {
+            $lista = Database::listarUsuariosIngreso();
+        } catch (PDOException $e) {
+            Http::json(['error' => 'Falta ejecutar database/migracion_005_usuarios_ingreso.sql en phpMyAdmin.', 'migracion' => false], 409);
+            return;
+        }
+        Http::json(array_map([self::class, 'presentarUsuario'], $lista));
+    }
+
+    /** POST /api/admin/usuarios-ingreso  { nombre, usuario, password } */
+    public static function crearUsuarioIngreso(): void
+    {
+        if (($b = self::guard(true)) === null) { return; }
+        [$nombre, $e1] = Validator::nombreLider($b['nombre'] ?? null);
+        [$usuario, $e2] = Validator::usuarioIngreso($b['usuario'] ?? null);
+        [$password, $e3] = Validator::passwordIngreso($b['password'] ?? null);
+        if ($e1 || $e2 || $e3) {
+            Http::json(['error' => $e1 ?? $e2 ?? $e3], 422);
+            return;
+        }
+        $id = Database::crearUsuarioIngreso($nombre, $usuario, password_hash($password, PASSWORD_DEFAULT));
+        if ($id === null) {
+            Http::json(['error' => "Ya existe el usuario \"{$usuario}\"."], 409);
+            return;
+        }
+        Http::json(self::presentarUsuario(Database::usuarioIngresoPorId($id)), 201);
+    }
+
+    /** POST /api/admin/usuarios-ingreso/{id}  { activo?, password? } — cambiar estado o contraseña (cierra sus sesiones). */
+    public static function actualizarUsuarioIngreso(string $id): void
+    {
+        if (($b = self::guard(true)) === null) { return; }
+        $u = ctype_digit($id) ? Database::usuarioIngresoPorId((int) $id) : null;
+        if (!$u) {
+            Http::json(['error' => 'Usuario no encontrado.'], 404);
+            return;
+        }
+        $activo = null;
+        if (array_key_exists('activo', $b)) {
+            if (!is_bool($b['activo'])) {
+                Http::json(['error' => 'Solicitud inválida.'], 422);
+                return;
+            }
+            $activo = $b['activo'];
+        }
+        $hash = null;
+        if (array_key_exists('password', $b)) {
+            [$password, $error] = Validator::passwordIngreso($b['password']);
+            if ($error) {
+                Http::json(['error' => $error], 422);
+                return;
+            }
+            $hash = password_hash($password, PASSWORD_DEFAULT);
+        }
+        Database::actualizarUsuarioIngreso((int) $u['id'], $activo, $hash);
+        Http::json(['ok' => true]);
+    }
+
     // ---------- Validadores ----------
 
     /** GET /api/admin/validadores */
     public static function validadores(): void
     {
         if (self::guard(false) === null) { return; }
-        Http::json(['autorizados' => Database::contarDispositivos(), 'pin_configurado' => Validador::pinConfigurado()]);
+        Http::json(['autorizados' => Database::contarDispositivos()]);
     }
 
     /** POST /api/admin/validadores/revocar — desautoriza todos los celulares. */

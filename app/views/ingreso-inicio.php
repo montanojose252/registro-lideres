@@ -4,7 +4,8 @@
     <?php if (!$evento): ?>
       <p class="muted">No hay un evento activo. Pide al administrador que active el evento del día.</p>
     <?php else: ?>
-      <p class="muted small">Evento: <strong><?= Http::e($evento['nombre']) ?></strong></p>
+      <p class="muted small">Evento: <strong><?= Http::e($evento['nombre']) ?></strong> · Sesión: <strong><?= Http::e($usuario) ?></strong></p>
+      <a class="btn btn-grande btn-escanear" href="<?= Http::e($base) ?>/ingreso/escanear">Escanear boletos</a>
       <div class="kpis">
         <div class="kpi">
           <span class="kpi-label">Ingresados</span>
@@ -17,10 +18,10 @@
       </div>
       <h2>Cómo registrar un ingreso</h2>
       <ol class="pasos">
-        <li>Abre la <strong>cámara</strong> del celular y apunta al QR del boleto.</li>
-        <li>Toca el enlace que aparece. Se abre la ficha de la persona.</li>
+        <li>Toca <strong>Escanear boletos</strong> y permite el uso de la cámara (solo la primera vez).</li>
+        <li>Apunta al QR del boleto. Aparece la ficha de la persona.</li>
         <li>Compara la <strong>cédula</strong> de la ficha con el documento.</li>
-        <li>Si coincide, toca <strong>Registrar ingreso</strong>.</li>
+        <li>Si coincide, toca <strong>Registrar ingreso</strong>. El lector vuelve solo a la cámara para el siguiente.</li>
       </ol>
       <p class="muted small">Recarga esta página para ver los números actualizados.</p>
     <?php endif; ?>

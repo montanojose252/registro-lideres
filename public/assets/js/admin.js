@@ -391,13 +391,80 @@
 
   // ---------------------------------------------------------- Validadores
   function pintarValidadores(v) {
-    $('validadores-info').textContent = v.pin_configurado
-      ? `Celulares autorizados: ${v.autorizados}.`
-      : 'El PIN de validador no está configurado (validador_pin_hash en config.php). Sin PIN nadie puede validar ingresos.';
+    $('validadores-info').textContent = `Celulares con sesión abierta: ${v.autorizados}.`;
   }
 
+  // ------------------------------------------- Usuarios del personal de ingreso
+  function mensajeUsuarios(texto, ok) {
+    $('msg-usuarios').textContent = texto;
+    $('msg-usuarios').className = 'mensaje ' + (ok ? 'ok-msg' : 'error-msg');
+  }
+
+  async function cargarUsuarios() {
+    const tbody = $('tabla-usuarios');
+    let usuarios;
+    try {
+      usuarios = await api('/api/admin/usuarios-ingreso');
+    } catch (e) {
+      tbody.replaceChildren(el('tr', {}, [el('td', { colspan: '6', class: 'error-msg', text: e.message })]));
+      return;
+    }
+    tbody.replaceChildren();
+    if (!usuarios.length) {
+      tbody.appendChild(el('tr', {}, [el('td', { colspan: '6', class: 'muted', text: 'Aún no hay usuarios. Crea uno por cada persona del equipo de ingreso.' })]));
+    }
+    usuarios.forEach((u) => {
+      tbody.appendChild(el('tr', { class: u.activo ? '' : 'fila-inactiva' }, [
+        el('td', { text: u.nombre }),
+        el('td', { class: 'mono', text: u.usuario }),
+        el('td', {}, [el('span', { class: 'badge ' + (u.activo ? 'badge-on' : 'badge-off'), text: u.activo ? 'Activo' : 'Inactivo' })]),
+        el('td', { class: 'num', text: String(u.ingresos) }),
+        el('td', { class: 'num', text: String(u.sesiones) }),
+        el('td', { class: 'acciones' }, [
+          el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: 'Cambiar contraseña', onclick: () => cambiarPasswordUsuario(u) }),
+          el('button', { class: 'btn btn-sm btn-ghost', type: 'button', text: u.activo ? 'Desactivar' : 'Activar', onclick: () => alternarUsuario(u) }),
+        ]),
+      ]));
+    });
+  }
+
+  async function cambiarPasswordUsuario(u) {
+    const password = window.prompt(`Nueva contraseña para ${u.nombre} (mínimo 6 caracteres). Se cerrarán sus sesiones abiertas:`);
+    if (password === null) return;
+    try {
+      await api(`/api/admin/usuarios-ingreso/${u.id}`, { method: 'POST', body: { password } });
+      mensajeUsuarios(`Contraseña de ${u.nombre} actualizada.`, true);
+      cargarUsuarios();
+    } catch (e) { mensajeUsuarios(e.message, false); }
+  }
+
+  async function alternarUsuario(u) {
+    if (u.activo && !window.confirm(`¿Desactivar a ${u.nombre}? Ya no podrá registrar ingresos y se cerrarán sus sesiones.`)) return;
+    try {
+      await api(`/api/admin/usuarios-ingreso/${u.id}`, { method: 'POST', body: { activo: !u.activo } });
+      mensajeUsuarios(u.activo ? `${u.nombre} desactivado.` : `${u.nombre} activado.`, true);
+      cargarUsuarios();
+    } catch (e) { mensajeUsuarios(e.message, false); }
+  }
+
+  $('form-usuario').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const body = {
+      nombre: $('usuario-nombre').value.trim(),
+      usuario: $('usuario-usuario').value.trim().toLowerCase(),
+      password: $('usuario-password').value,
+    };
+    try {
+      const u = await api('/api/admin/usuarios-ingreso', { method: 'POST', body });
+      ev.target.reset();
+      mensajeUsuarios(`Usuario "${u.usuario}" creado para ${u.nombre}.`, true);
+      cargarUsuarios();
+    } catch (e) { mensajeUsuarios(e.message, false); }
+  });
+  cargarUsuarios();
+
   $('btn-revocar').addEventListener('click', async () => {
-    if (!window.confirm('¿Desautorizar TODOS los celulares? Cada validador tendrá que escribir el PIN de nuevo.')) return;
+    if (!window.confirm('¿Cerrar la sesión de TODOS los celulares del personal de ingreso? Cada uno tendrá que iniciar sesión de nuevo.')) return;
     try {
       const r = await api('/api/admin/validadores/revocar', { method: 'POST', body: {} });
       $('msg-validadores').textContent = `${r.revocados} celular(es) desautorizado(s).`;
@@ -408,6 +475,90 @@
       $('msg-validadores').className = 'mensaje error-msg';
     }
   });
+
+  // ------------------------------------- Reporte Excel: líderes y sus personas
+  // Usa el evento elegido en el selector de la gráfica (por defecto, el evento activo).
+  async function descargarReporte() {
+    const btn = $('btn-reporte');
+    btn.disabled = true;
+    try {
+      const ev = $('sel-evento').value;
+      const r = await api('/api/admin/reporte' + (ev ? '?evento=' + encodeURIComponent(ev) : ''));
+      const wb = new ExcelJS.Workbook();
+      const estiloEncabezado = (ws) => {
+        const head = ws.getRow(1);
+        head.font = { bold: true, color: { argb: 'FFFFFFFF' } };
+        head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF257DE0' } };
+        head.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+        head.height = 30;
+        ws.views = [{ state: 'frozen', ySplit: 1 }];
+        ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: ws.columnCount } };
+      };
+      const fecha = (s) => (s ? s.slice(0, 16) : '');
+
+      // Hoja 1: resumen por líder
+      const res = wb.addWorksheet('Resumen por líder');
+      res.columns = [
+        { header: 'Líder', key: 'nombre', width: 32 },
+        { header: 'Estado', key: 'estado', width: 11 },
+        { header: 'Cupo', key: 'cupo', width: 8 },
+        { header: 'Inscritos', key: 'inscritos', width: 11 },
+        { header: 'Ingresados', key: 'ingresados', width: 11 },
+        { header: 'Faltan por ingresar', key: 'faltan', width: 12 },
+      ];
+      r.lideres.forEach((l) => res.addRow({
+        nombre: l.nombre, estado: l.activo ? 'Activo' : 'Inactivo', cupo: l.cupo,
+        inscritos: l.inscritos, ingresados: l.ingresados, faltan: l.inscritos - l.ingresados,
+      }));
+      const tot = res.addRow({
+        nombre: 'TOTAL',
+        cupo: r.lideres.reduce((s, l) => s + l.cupo, 0),
+        inscritos: r.lideres.reduce((s, l) => s + l.inscritos, 0),
+        ingresados: r.lideres.reduce((s, l) => s + l.ingresados, 0),
+      });
+      tot.getCell('faltan').value = tot.getCell('inscritos').value - tot.getCell('ingresados').value;
+      tot.font = { bold: true };
+      estiloEncabezado(res);
+
+      // Hoja 2: personas registradas por cada líder
+      const ws = wb.addWorksheet('Personas por líder');
+      ws.columns = [
+        { header: 'Líder', key: 'lider', width: 28 },
+        { header: 'Nombre completo', key: 'nombre', width: 32 },
+        { header: 'Cédula', key: 'cedula', width: 14 },
+        { header: 'Celular', key: 'telefono', width: 13 },
+        { header: 'Dirección', key: 'direccion', width: 28 },
+        { header: 'Comuna / corregimiento', key: 'ubicacion', width: 18 },
+        { header: 'Correo', key: 'correo', width: 26 },
+        { header: 'Estado', key: 'estado', width: 13 },
+        { header: 'Fecha de registro', key: 'registro', width: 17 },
+        { header: 'Ingreso', key: 'ingreso', width: 17 },
+        { header: 'Registró el ingreso', key: 'por', width: 20 },
+      ];
+      r.personas.forEach((p) => ws.addRow({
+        lider: p.lider, nombre: p.nombre, cedula: p.cedula, telefono: p.telefono, direccion: p.direccion,
+        ubicacion: p.ubicacion, correo: p.correo || '', estado: p.activa ? 'Activa' : 'Desactivada',
+        registro: fecha(p.registro), ingreso: p.ingreso ? fecha(p.ingreso) : 'Pendiente', por: p.registrado_por || '',
+      }));
+      estiloEncabezado(ws);
+
+      const buffer = await wb.xlsx.writeBuffer();
+      const url = URL.createObjectURL(new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      }));
+      const a = el('a', { href: url, download: `reporte-inscritos-${slug(r.evento.nombre) || 'evento'}-${new Date().toISOString().slice(0, 10)}.xlsx` });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      mensaje(`Reporte de "${r.evento.nombre}" descargado: ${r.personas.length} personas.`, true);
+    } catch (e) {
+      mensaje(e.message || 'No se pudo generar el reporte.', false);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  $('btn-reporte').addEventListener('click', descargarReporte);
 
   // ------------------------------------------------------- Excel con QR
   // Se arma en el navegador: una fila por líder con el enlace de descarga de su QR.

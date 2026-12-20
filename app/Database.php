@@ -331,6 +331,26 @@ final class Database
         );
     }
 
+    /** Reporte Excel: todas las inscripciones del evento (activas y desactivadas), ordenadas por líder. */
+    public static function reporteInscritos(int $eventoId): array
+    {
+        $sql = 'SELECT l.nombre AS lider, p.nombre_completo, p.cedula, p.telefono, p.direccion, u.nombre AS ubicacion,
+                       p.correo, i.activa, i.creado_en, i.ingreso_en, %s AS registrado_por
+                FROM inscripciones i
+                JOIN personas p ON p.id = i.persona_id
+                JOIN lideres l ON l.id = i.lider_id
+                JOIN ubicaciones u ON u.id = p.ubicacion_id
+                %s
+                WHERE i.evento_id = ?
+                ORDER BY l.nombre, i.activa DESC, p.nombre_completo';
+        try {
+            return self::todos(sprintf($sql, 'ui.nombre',
+                'LEFT JOIN dispositivos d ON d.id = i.ingreso_dispositivo_id LEFT JOIN usuarios_ingreso ui ON ui.id = d.usuario_id'), [$eventoId]);
+        } catch (PDOException $e) {
+            return self::todos(sprintf($sql, 'NULL', ''), [$eventoId]); // sin migración 005
+        }
+    }
+
     /** Cupo usado por el líder en el evento. */
     public static function inscritosLiderEvento(int $liderId, int $eventoId): int
     {
@@ -459,20 +479,89 @@ final class Database
     // Dispositivos de validadores y control de intentos
     // =====================================================================
 
-    public static function crearDispositivo(string $tokenHash): int
+    public static function crearDispositivo(string $tokenHash, int $usuarioId): int
     {
-        self::pdo()->prepare('INSERT INTO dispositivos (token_hash) VALUES (?)')->execute([$tokenHash]);
+        self::pdo()->prepare('INSERT INTO dispositivos (token_hash, usuario_id) VALUES (?, ?)')->execute([$tokenHash, $usuarioId]);
         return (int) self::pdo()->lastInsertId();
     }
 
-    public static function dispositivoValido(string $tokenHash): ?int
+    /**
+     * Celular con sesión válida: no revocado y con un usuario de ingreso activo.
+     * @return array{id: int, usuario_id: int, usuario: string}|null
+     */
+    public static function dispositivoValido(string $tokenHash): ?array
     {
-        $d = self::uno('SELECT id FROM dispositivos WHERE token_hash = ? AND revocado = 0', [$tokenHash]);
+        try {
+            $d = self::uno(
+                'SELECT d.id, u.id AS usuario_id, u.nombre AS usuario
+                 FROM dispositivos d JOIN usuarios_ingreso u ON u.id = d.usuario_id AND u.activo = 1
+                 WHERE d.token_hash = ? AND d.revocado = 0',
+                [$tokenHash]
+            );
+        } catch (PDOException $e) {
+            return null; // aún no se ejecuta la migración 005: nadie tiene sesión de ingreso
+        }
         if (!$d) {
             return null;
         }
         self::pdo()->prepare('UPDATE dispositivos SET ultimo_uso = NOW() WHERE id = ?')->execute([$d['id']]);
-        return (int) $d['id'];
+        return ['id' => (int) $d['id'], 'usuario_id' => (int) $d['usuario_id'], 'usuario' => $d['usuario']];
+    }
+
+    // ---------- Usuarios del personal de ingreso ----------
+
+    public static function usuarioIngresoPorUsuario(string $usuario): ?array
+    {
+        return self::uno('SELECT id, nombre, usuario, password_hash, activo FROM usuarios_ingreso WHERE usuario = ?', [$usuario]);
+    }
+
+    public static function usuarioIngresoPorId(int $id): ?array
+    {
+        return self::uno('SELECT id, nombre, usuario, activo, creado_en FROM usuarios_ingreso WHERE id = ?', [$id]);
+    }
+
+    /** Usuarios con cuántos ingresos registró cada uno y cuántos celulares tiene con sesión. */
+    public static function listarUsuariosIngreso(): array
+    {
+        return self::todos(
+            'SELECT u.id, u.nombre, u.usuario, u.activo, u.creado_en,
+                    (SELECT COUNT(*) FROM inscripciones i JOIN dispositivos d ON d.id = i.ingreso_dispositivo_id
+                      WHERE d.usuario_id = u.id) AS ingresos,
+                    (SELECT COUNT(*) FROM dispositivos d WHERE d.usuario_id = u.id AND d.revocado = 0) AS sesiones
+             FROM usuarios_ingreso u
+             ORDER BY u.nombre'
+        );
+    }
+
+    /** @return int|null id creado, o null si el usuario ya existe */
+    public static function crearUsuarioIngreso(string $nombre, string $usuario, string $hash): ?int
+    {
+        try {
+            self::pdo()->prepare('INSERT INTO usuarios_ingreso (nombre, usuario, password_hash) VALUES (?, ?, ?)')
+                ->execute([$nombre, $usuario, $hash]);
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                return null;
+            }
+            throw $e;
+        }
+        return (int) self::pdo()->lastInsertId();
+    }
+
+    /** Cambia estado y/o contraseña. Desactivar o cambiar la contraseña cierra las sesiones de ese usuario. */
+    public static function actualizarUsuarioIngreso(int $id, ?bool $activo, ?string $hash): void
+    {
+        self::transaccion(function (PDO $pdo) use ($id, $activo, $hash) {
+            if ($activo !== null) {
+                $pdo->prepare('UPDATE usuarios_ingreso SET activo = ? WHERE id = ?')->execute([$activo ? 1 : 0, $id]);
+            }
+            if ($hash !== null) {
+                $pdo->prepare('UPDATE usuarios_ingreso SET password_hash = ? WHERE id = ?')->execute([$hash, $id]);
+            }
+            if ($activo === false || $hash !== null) {
+                $pdo->prepare('UPDATE dispositivos SET revocado = 1 WHERE usuario_id = ? AND revocado = 0')->execute([$id]);
+            }
+        });
     }
 
     public static function contarDispositivos(): int

@@ -73,15 +73,31 @@ CREATE TABLE IF NOT EXISTS personas (
     REFERENCES ubicaciones (id) ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Usuarios del personal de ingreso (los crea el admin).
+CREATE TABLE IF NOT EXISTS usuarios_ingreso (
+  id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  nombre         VARCHAR(100) NOT NULL,
+  usuario        VARCHAR(40)  NOT NULL,
+  password_hash  VARCHAR(255) NOT NULL,
+  activo         TINYINT(1)   NOT NULL DEFAULT 1,
+  creado_en      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_usuarios_ingreso_usuario (usuario)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Celulares de validadores autorizados con el PIN. Se guarda el hash del token, no el token.
 CREATE TABLE IF NOT EXISTS dispositivos (
   id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
   token_hash   CHAR(64)     NOT NULL,
+  usuario_id   INT UNSIGNED NULL,               -- usuario del personal de ingreso que abrió la sesión
   creado_en    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   ultimo_uso   DATETIME     NULL,
   revocado     TINYINT(1)   NOT NULL DEFAULT 0,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_dispositivos_token (token_hash)
+  UNIQUE KEY uq_dispositivos_token (token_hash),
+  KEY idx_dispositivos_usuario (usuario_id),
+  CONSTRAINT fk_dispositivos_usuario FOREIGN KEY (usuario_id)
+    REFERENCES usuarios_ingreso (id) ON UPDATE CASCADE ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Inscripción de una persona a un evento a través de un líder; aquí se marca el ingreso.

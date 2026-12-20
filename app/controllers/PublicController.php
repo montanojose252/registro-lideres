@@ -350,9 +350,95 @@ final class PublicController
         }
         $evento = Database::eventoActivo();
         Http::view('ingreso-inicio', [
+            'usuario' => Validador::actual()['usuario'],
             'evento'  => $evento,
             'resumen' => $evento ? Database::resumenIngreso((int) $evento['id']) : null,
         ]);
+    }
+
+    /** GET /ingreso/escanear — lector de QR en la página: escanear, registrar y seguir escaneando. */
+    public static function ingresoEscanear(): void
+    {
+        $d = Validador::actual();
+        if (!$d) {
+            Http::redirect('/ingreso');
+            return;
+        }
+        $evento = Database::eventoActivo();
+        Http::view('ingreso-escanear', [
+            'evento'  => $evento,
+            'usuario' => $d['usuario'],
+            'csrf'    => Validador::csrf('api'),
+        ]);
+    }
+
+    /** Estado de la persona frente al evento activo (mismo criterio que la vista ingreso.php). */
+    private static function estadoIngreso(?array $evento, ?array $persona, bool $recien): string
+    {
+        if (!$evento) { return 'sin-evento'; }
+        if (!$persona) { return 'no-existe'; }
+        if (!$persona['inscripcion_id']) { return 'no-inscrito'; }
+        if (!(int) $persona['activa']) { return 'desactivada'; }
+        if ($persona['ingreso_en']) { return $recien ? 'ok' : 'repetido'; }
+        return 'pendiente';
+    }
+
+    /** Respuesta JSON del lector para un QR (consulta o registro). */
+    private static function respuestaLector(string $tokenQr, bool $recien): void
+    {
+        $evento = Database::eventoActivo();
+        $p = $evento ? Database::personaParaIngreso($tokenQr, (int) $evento['id']) : null;
+        $estado = self::estadoIngreso($evento, $p, $recien);
+        Http::json([
+            'estado'  => $estado,
+            'evento'  => $evento['nombre'] ?? null,
+            'persona' => $p ? [
+                'nombre'    => $p['nombre_completo'],
+                'cedula'    => $p['cedula'],
+                'ubicacion' => $p['ubicacion'],
+                'lider'     => $p['lider'],
+            ] : null,
+            'hora'    => $p && $p['ingreso_en'] ? date('h:i a', strtotime($p['ingreso_en'])) : null,
+        ]);
+    }
+
+    /** Valida sesión del celular, token y (en POST) el token anti-CSRF del lector. */
+    private static function lectorAutorizado(string $tokenQr, bool $post): ?int
+    {
+        $dispositivo = Validador::dispositivoId();
+        if (!$dispositivo) {
+            Http::json(['error' => 'Tu sesión terminó. Inicia sesión de nuevo.', 'login' => true], 401);
+            return null;
+        }
+        if (!Validator::token($tokenQr)) {
+            Http::json(['estado' => 'no-existe', 'persona' => null]);
+            return null;
+        }
+        if ($post && (Http::jsonBody() === null || !Validador::checkCsrf('api', $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null))) {
+            Http::json(['error' => 'La página expiró. Recárgala.'], 403);
+            return null;
+        }
+        return $dispositivo;
+    }
+
+    /** GET /api/ingreso/{tokenQr} — ficha de la persona para el lector. */
+    public static function lectorConsultar(string $tokenQr): void
+    {
+        if (self::lectorAutorizado($tokenQr, false) === null) { return; }
+        self::respuestaLector($tokenQr, false);
+    }
+
+    /** POST /api/ingreso/{tokenQr} — registra el ingreso desde el lector. */
+    public static function lectorRegistrar(string $tokenQr): void
+    {
+        if (($dispositivo = self::lectorAutorizado($tokenQr, true)) === null) { return; }
+        $evento = Database::eventoActivo();
+        $p = $evento ? Database::personaParaIngreso($tokenQr, (int) $evento['id']) : null;
+        $recien = false;
+        if ($p && $p['inscripcion_id'] && (int) $p['activa'] && !$p['ingreso_en']) {
+            $recien = Database::registrarIngreso((int) $p['inscripcion_id'], $dispositivo);
+        }
+        self::respuestaLector($tokenQr, $recien);
     }
 
     /** POST /ingreso — inicia sesión con la contraseña del personal de ingreso; vuelve al QR si venía de uno. */
@@ -360,7 +446,7 @@ final class PublicController
     {
         $volver = (string) ($_POST['volver'] ?? '');
         $tokenVolver = preg_match('#^/i/([a-f0-9]{32})$#', $volver, $m) ? $m[1] : null;
-        $error = Validador::autorizar((string) ($_POST['pin'] ?? ''));
+        $error = Validador::autorizar((string) ($_POST['usuario'] ?? ''), (string) ($_POST['password'] ?? ''));
         if ($error) {
             if ($tokenVolver) {
                 self::ingreso($tokenVolver, $error);
@@ -381,21 +467,11 @@ final class PublicController
         Http::redirect('/ingreso');
     }
 
-    /** POST /i/{tokenQr} — autorizar el celular con PIN, o registrar el ingreso. */
+    /** POST /i/{tokenQr} — registrar el ingreso (el celular debe tener sesión de personal de ingreso). */
     public static function ingresoPost(string $tokenQr): void
     {
         if (!Validator::token($tokenQr)) {
             Http::view('enlace-invalido', [], 404);
-            return;
-        }
-
-        if (($_POST['accion'] ?? '') === 'autorizar') {
-            $error = Validador::autorizar((string) ($_POST['pin'] ?? ''));
-            if ($error) {
-                self::ingreso($tokenQr, $error);
-                return;
-            }
-            Http::redirect('/i/' . $tokenQr);
             return;
         }
 

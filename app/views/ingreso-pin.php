@@ -9,15 +9,19 @@
     <?php else: ?>
       <h1>Personal de ingreso</h1>
     <?php endif; ?>
-    <p class="muted small">Personal de ingreso: inicia sesión con la contraseña del personal de ingreso.
-      Este celular queda con la sesión abierta hasta que toques <strong>Salir</strong>.</p>
+    <p class="muted small">Personal de ingreso: inicia sesión con tu usuario y contraseña.
+      Solo se pide una vez: este celular queda con la sesión abierta hasta que toques <strong>Salir</strong>.</p>
     <form method="post" action="<?= Http::e($base) ?>/ingreso">
       <?php if (!empty($tokenQr)): ?>
         <input type="hidden" name="volver" value="<?= Http::e('/i/' . $tokenQr) ?>">
       <?php endif; ?>
       <div class="field">
-        <label for="pin">Contraseña del personal de ingreso</label>
-        <input id="pin" name="pin" type="password" autocomplete="current-password" required>
+        <label for="usuario">Usuario</label>
+        <input id="usuario" name="usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="40">
+      </div>
+      <div class="field">
+        <label for="password">Contraseña</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="72">
       </div>
       <?php if (!empty($error)): ?>
         <p class="mensaje error-msg"><?= Http::e($error) ?></p>

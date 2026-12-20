@@ -66,6 +66,7 @@
           <button id="btn-cargar" class="btn btn-ghost" type="button">Cargar Excel</button>
           <input id="archivo-lideres" type="file" accept=".xlsx" hidden>
           <button id="btn-excel" class="btn btn-ghost" type="button">Descargar Excel con QR</button>
+          <button id="btn-reporte" class="btn" type="button">Reporte de inscritos por líder (Excel)</button>
         </div>
       </div>
       <form id="form-lider" class="inline-form" novalidate>
@@ -104,12 +105,26 @@
       <?php endif; ?>
     </section>
 
-    <!-- Validadores de ingreso -->
+    <!-- Personal de ingreso: usuarios y sesiones -->
     <section class="card">
-      <h2>Validadores de ingreso</h2>
-      <p class="muted small">Los celulares quedan autorizados al escribir el PIN de validador la primera vez que escanean un QR.</p>
-      <p id="validadores-info" class="muted"></p>
-      <button id="btn-revocar" class="btn btn-ghost" type="button">Desautorizar todos los celulares</button>
+      <h2>Personal de ingreso</h2>
+      <p class="muted small">Cada persona del equipo de ingreso entra en <strong>/ingreso</strong> con su usuario y contraseña,
+        una sola vez por celular. Desactivar un usuario o cambiar su contraseña cierra sus sesiones.</p>
+      <form id="form-usuario" class="form-inline" novalidate autocomplete="off">
+        <input id="usuario-nombre" placeholder="Nombre" required maxlength="100">
+        <input id="usuario-usuario" placeholder="Usuario (ej.: maria.p)" required maxlength="40" autocapitalize="none">
+        <input id="usuario-password" type="password" placeholder="Contraseña (mín. 6)" required maxlength="72" autocomplete="new-password">
+        <button class="btn" type="submit">Crear usuario</button>
+      </form>
+      <p id="msg-usuarios" class="mensaje" role="status" aria-live="polite"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nombre</th><th>Usuario</th><th>Estado</th><th class="num">Ingresos registrados</th><th class="num">Celulares con sesión</th><th></th></tr></thead>
+          <tbody id="tabla-usuarios"></tbody>
+        </table>
+      </div>
+      <p id="validadores-info" class="muted small"></p>
+      <button id="btn-revocar" class="btn btn-ghost" type="button">Cerrar sesión en todos los celulares</button>
       <p id="msg-validadores" class="mensaje" role="status" aria-live="polite"></p>
     </section>
   </main>

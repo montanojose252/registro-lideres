@@ -75,6 +75,21 @@ final class Validator
         return ($len < 3 || $len > 100) ? [null, 'El nombre debe tener entre 3 y 100 caracteres.'] : [$n, null];
     }
 
+    /** Usuario del personal de ingreso: 3–40 caracteres a-z, 0-9, punto, guion o guion bajo (se pasa a minúsculas). */
+    public static function usuarioIngreso($v): array
+    {
+        $u = mb_strtolower(self::limpiar($v));
+        return preg_match('/^[a-z0-9._-]{3,40}$/', $u) === 1
+            ? [$u, null] : [null, 'El usuario debe tener de 3 a 40 caracteres: letras sin tildes, números, punto o guion.'];
+    }
+
+    /** Contraseña del personal de ingreso: 6 a 72 caracteres. */
+    public static function passwordIngreso($v): array
+    {
+        $len = is_string($v) ? strlen($v) : 0;
+        return ($len >= 6 && $len <= 72) ? [$v, null] : [null, 'La contraseña debe tener entre 6 y 72 caracteres.'];
+    }
+
     /** Cupo de inscritos por evento: entero de 1 a 1000. @return array{0: ?int, 1: ?string} */
     public static function cupo($v): array
     {

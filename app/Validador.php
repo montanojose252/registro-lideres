@@ -2,10 +2,8 @@
 declare(strict_types=1);
 
 /**
- * Perfil del personal de ingreso: celulares autorizados para validar ingresos.
- * Se inicia sesión con la contraseña compartida del personal de ingreso (hash en config: validador_pin_hash,
- * antes llamado "PIN de validador"); el servidor le entrega
- * una cookie con un token aleatorio de larga duración. En la BD solo se guarda el SHA-256 del token,
+ * Perfil del personal de ingreso: cada persona tiene usuario y contraseña (los crea el admin).
+ * Al iniciar sesión, el servidor le entrega al celular una cookie con un token aleatorio de larga duración. En la BD solo se guarda el SHA-256 del token,
  * y desde /admin se pueden desautorizar todos los celulares.
  */
 final class Validador
@@ -21,16 +19,25 @@ final class Validador
         return (is_string($t) && preg_match('/^[a-f0-9]{64}$/', $t)) ? $t : null;
     }
 
-    /** id del dispositivo autorizado o null. */
-    public static function dispositivoId(): ?int
+    private static ?array $actual = null;
+    private static bool $consultado = false;
+
+    /** Celular con sesión: ['id', 'usuario_id', 'usuario'] o null (se consulta una vez por petición). */
+    public static function actual(): ?array
     {
-        $t = self::tokenCookie();
-        return $t ? Database::dispositivoValido(hash('sha256', $t)) : null;
+        if (!self::$consultado) {
+            $t = self::tokenCookie();
+            self::$actual = $t ? Database::dispositivoValido(hash('sha256', $t)) : null;
+            self::$consultado = true;
+        }
+        return self::$actual;
     }
 
-    public static function pinConfigurado(): bool
+    /** id del dispositivo con sesión o null. */
+    public static function dispositivoId(): ?int
     {
-        return (string) config('validador_pin_hash') !== '';
+        $d = self::actual();
+        return $d ? $d['id'] : null;
     }
 
     public static function ip(): string
@@ -39,25 +46,31 @@ final class Validador
     }
 
     /**
-     * Verifica el PIN y autoriza el celular.
-     * @return string|null mensaje de error o null si quedó autorizado
+     * Inicia sesión con usuario y contraseña del personal de ingreso y autoriza el celular.
+     * @return string|null mensaje de error o null si quedó con sesión
      */
-    public static function autorizar(string $pin): ?string
+    public static function autorizar(string $usuario, string $password): ?string
     {
-        if (!self::pinConfigurado()) {
-            return 'La contraseña del personal de ingreso no está configurada. Avisa al administrador.';
-        }
         if (Database::bloqueadoPorIntentos('pin', self::ip())) {
             return 'Demasiados intentos fallidos. Espera 15 minutos e intenta de nuevo.';
         }
-        if (!password_verify($pin, (string) config('validador_pin_hash'))) {
+        $usuario = mb_strtolower(trim($usuario));
+        try {
+            $u = $usuario !== '' ? Database::usuarioIngresoPorUsuario($usuario) : null;
+        } catch (PDOException $e) {
+            return 'Falta configurar los usuarios del personal de ingreso. Avisa al administrador.';
+        }
+        // password_verify también con usuario inexistente: mismo tiempo de respuesta.
+        $ok = password_verify($password, $u['password_hash'] ?? password_hash('x', PASSWORD_DEFAULT));
+        if (!$u || !$ok || !(int) $u['activo']) {
             Database::registrarIntentoFallido('pin', self::ip());
             usleep(700000);
-            return 'Contraseña incorrecta.';
+            return ($u && $ok) ? 'Este usuario está desactivado. Avisa al administrador.' : 'Usuario o contraseña incorrectos.';
         }
 
         $token = bin2hex(random_bytes(32));
-        Database::crearDispositivo(hash('sha256', $token));
+        Database::crearDispositivo(hash('sha256', $token), (int) $u['id']);
+        self::$consultado = false;
         self::$tokenNuevo = $token;
         setcookie(self::COOKIE, $token, [
             'expires'  => time() + self::DURACION,

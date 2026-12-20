@@ -1,8 +1,10 @@
 <?php
 // Menú de navegación para el administrador y el personal de ingreso (los asistentes no lo ven).
 // Todo abre en la misma pestaña. $rolNav lo calcula Http::view() antes de imprimir la página.
-if (!empty($rolNav)):
-    $rutaActual = '/' . trim(substr((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), strlen($base)), '/');
+$rutaActual = '/' . trim(substr((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), strlen($base)), '/');
+// Las pantallas de escaneo (ficha /i/... y el lector) van sin menú para no mezclar el proceso de ingreso.
+$pantallaEscaneo = strpos($rutaActual, '/i/') === 0 || $rutaActual === '/ingreso/escanear';
+if (!empty($rolNav) && !$pantallaEscaneo):
     $boletosToken = PublicController::boletosToken();
     $itemsNav = [];
     if ($rolNav === 'admin') {
